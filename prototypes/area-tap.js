@@ -83,36 +83,36 @@
     outline=make('path',{d:art.outline,fill:'#efc3a5',stroke:'#72594c','stroke-width':3});
     svg.append(outline);
     const areas=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});svg.append(areas);
-    const replacedThigh=new Set(['quads','adductors','itBand']);
-    const regionShapes=map.locations.filter(r=>r.view===view&&!r.id.startsWith('j')&&(view!=='F'||!replacedThigh.has(r.id)));
-    // Broader thigh surface targets in the demo only: use two non-overlapping
-    // bands clipped to the stock silhouette. These are not muscle boundaries.
-    if(view==='F')for(const side of ['R','L']){
-      const x=v=>side==='R'?v:640-v;
-      regionShapes.push(
-        {view,side,id:'itBand',path:`M${x(161)} 724H${x(251)}L${x(267)} 940H${x(174)}Z`},
-        {view,side,id:'adductors',path:`M${x(251)} 724H${x(319)}L${x(306)} 940H${x(267)}Z`}
-      );
+    // Surface-location shapes are broad landmarks, not individual muscle paths.
+    // Coordinates are authored in the unchanged front/back artwork. Mirroring
+    // respects the person's actual side (their right is screen-left only in front).
+    const horizontalCenter=view==='F'?320:1143;
+    function location(side,id,zone,points){
+      const onScreenLeft=view==='F'?side==='R':side==='L';
+      const path=points.map(([x,y],i)=>(i?'L':'M')+(onScreenLeft?x:2*horizontalCenter-x)+' '+y).join(' ')+'Z';
+      return {view,side,id,zone,path,surface:true};
     }
-    for (const r of regionShapes) {
-      const draft=make('path',{d:r.path});areas.append(draft);
-      const bounds=draft.getBBox();draft.remove();
-      for (const zone of r.id==='chest'?['inner','outer']:[null]){
-        const spec={...r,zone};
-        let cut=null;
-        const shape=make('path',{d:r.path,class:'selection','data-zone':key(spec)});
-        if(zone){
-          const innerIsRight=r.side==='R';
-          const rightHalf=zone==='inner'?innerIsRight:!innerIsRight;
-          const mid=bounds.x+bounds.width/2;
-          cut=mid;
-          const clipId='part-'+pathList.length, cp=make('clipPath',{id:clipId});
-          cp.append(make('rect',{x:rightHalf?mid:bounds.x-2,y:bounds.y-2,width:bounds.width/2+2,height:bounds.height+4}));
-          defs.append(cp);shape.setAttribute('clip-path','url(#'+clipId+')');
-          spec.rightHalf=rightHalf;
-        }
-        areas.append(shape); pathList.push({r:spec,shape,cut});
-      }
+    const surface=['R','L'].flatMap(side=>view==='F' ? [
+      location(side,'traps',null,[[150,265],[284,249],[292,316],[226,342],[151,359]]),
+      location(side,'chest','outer',[[209,350],[270,338],[270,440],[202,434]]),
+      location(side,'chest','inner',[[270,338],[320,336],[320,438],[270,440]]),
+      location(side,'itBand',null,[[155,726],[248,726],[264,969],[171,969]]),
+      location(side,'adductors',null,[[248,726],[320,726],[315,969],[264,969]])
+    ] : [
+      location(side,'traps',null,[[979,269],[1113,246],[1124,316],[1051,360],[975,370]]),
+      location(side,'itBand',null,[[929,740],[1066,740],[1086,966],[981,966]]),
+      location(side,'adductors',null,[[1066,740],[1143,740],[1138,966],[1086,966]])
+    ]);
+    // Keep the detailed locations available through the optional list. The
+    // new broad areas take precedence on the figure and never ask a user to
+    // distinguish anatomy just to select a place near a surface landmark.
+    const replaced=new Set(['traps','chest','adductors','itBand']);
+    const detailOnly=new Set(['quads','hamstrings']);
+    const regionShapes=map.locations.filter(r=>r.view===view&&!r.id.startsWith('j')&&!replaced.has(r.id))
+      .map(r=>({...r,detailOnly:detailOnly.has(r.id)}));
+    for(const r of [...regionShapes,...surface]){
+      const shape=make('path',{d:r.path,class:'selection','data-zone':key(r),'data-surface':String(!!r.surface)});
+      areas.append(shape);pathList.push({r,shape});
     }
     const decoration=make('g',{class:'on-body'});
     decoration.innerHTML=art.decoration;
@@ -162,7 +162,9 @@
     if(Math.hypot(event.clientX-previous.x,event.clientY-previous.y)>10)return;
     const p=point(event);if(!p)return;
     const candidates=$('candidates');candidates.hidden=true;
-    const hits=outline.isPointInFill(p)?pathList.filter(({r,shape,cut})=>shape.isPointInFill(p)&&(cut===null || (r.rightHalf?p.x>=cut:p.x<cut))):[];
+    const hits=outline.isPointInFill(p)?pathList.filter(({r,shape})=>!r.detailOnly&&shape.isPointInFill(p)):[];
+    const surfaceHit=hits.find(({r})=>r.surface);
+    if(surfaceHit){toggle(surfaceHit.r);return;}
     if(hits.length===1)toggle(hits[0].r);
     else if(hits.length>1){candidates.replaceChildren(...hits.map(({r})=>node('button',name(r),()=>toggle(r,true))));candidates.hidden=false;feedback(t('pick'));}
     else feedback(t('outside'));

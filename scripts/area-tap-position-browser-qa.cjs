@@ -1,0 +1,73 @@
+// Viewport simulation only, not physical-device, user, or clinical evidence.
+const assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
+const site=process.argv[2]?pathToFileURL(process.argv[2]).href:(process.env.PROTOTYPE_URL||'http://127.0.0.1:8766/prototypes/area-tap.html');
+const model={
+ F:[
+  ['R','traps','whole','右肩上方',204,309],['L','traps','whole','左肩上方',436,309],
+  ['R','chest','inner','右胸內側',293,386],['L','chest','inner','左胸內側',347,386],
+  ['R','chest','outer','右胸外側',242,376],['L','chest','outer','左胸外側',398,376],
+  ['R','adductors','whole','右大腿內側',279,817],['L','adductors','whole','左大腿內側',361,817],
+  ['R','itBand','whole','右大腿外側',217,817],['L','itBand','whole','左大腿外側',423,817],
+ ],
+ B:[
+  ['R','traps','whole','右肩上方',1253,315],['L','traps','whole','左肩上方',1033,315],
+  ['R','adductors','whole','右大腿內側',1188,827],['L','adductors','whole','左大腿內側',1098,827],
+  ['R','itBand','whole','右大腿外側',1247,827],['L','itBand','whole','左大腿外側',1039,827],
+ ],
+};
+(async()=>{
+ for(const engine of [chromium,webkit]){
+ const b=await engine.launch();
+ try{for(const [width,height] of [[320,640],[390,664],[390,844]]){
+ const page=await b.newPage({viewport:{width,height},hasTouch:true});
+ await page.goto(site);
+ const svg=page.locator('#map');
+ const storage=()=>page.evaluate(()=>JSON.stringify(localStorage));
+ const store=await storage();
+ const at=async(x,y)=>svg.evaluate((el,[x,y])=>{const p=new DOMPoint(x,y).matrixTransform(el.getScreenCTM());return {x:p.x,y:p.y};},[x,y]);
+ const tap=async(x,y)=>{const p=await at(x,y);await page.touchscreen.tap(p.x,p.y);};
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+ assert((await page.locator('#more summary').boundingBox()).y+44<=height);
+ for(const v of ['F','B']){
+  await page.locator('[data-view='+v+']').click();
+  assert(await svg.locator('[data-zone]').evaluateAll(xs=>xs.length>0&&xs.every(x=>getComputedStyle(x).stroke==='none'&&getComputedStyle(x).fill==='rgba(0, 0, 0, 0)')));
+  for(const [side,id,zone,label,x,y] of model[v]){
+   const key=[v,side,id,zone].join(':');
+   const shape=svg.locator(`[data-zone="${key}"]`);
+   await tap(x,y);
+   assert.equal(await shape.getAttribute('aria-selected'),'true',key+' '+(await page.locator('#status').textContent()));
+   assert.equal(await page.locator('#selected button').textContent(),label+' ×');
+   assert(!(await page.locator('#candidates').isVisible()));
+   assert.deepEqual(await shape.evaluate(p=>[getComputedStyle(p).fill,getComputedStyle(p).stroke,getComputedStyle(p).fillOpacity]),['rgb(52, 126, 112)','none','1']);
+   if(process.env.SCREENSHOT_PREFIX&&engine.name()==='webkit'&&width===390&&height===664&&id==='traps'&&side==='R') await page.screenshot({path:process.env.SCREENSHOT_PREFIX+'-'+v+'-iphone13.png'});
+   await tap(x,y);
+   assert.equal(await shape.getAttribute('aria-selected'),'false');
+  }
+ }
+ await page.locator('[data-view=F]').click();
+ await tap(293,386); await tap(423,817);
+ assert.equal(await page.locator('#selected summary').textContent(),'已選 2 處');
+ await page.locator('#selected summary').click();
+ await page.getByRole('button',{name:'移除：左大腿外側'}).click();
+ assert.equal(await page.locator('#selected button').textContent(),'右胸內側 ×');
+ await page.locator('[data-view=B]').click();assert.equal(await svg.locator('[aria-selected=true]').count(),0);
+ await page.locator('[data-view=F]').click();assert.equal(await svg.locator('[aria-selected=true]').count(),1);
+ await page.locator('#language').click();
+ await page.locator('#alternative summary').focus();await page.keyboard.press('Enter');
+ assert(await page.locator('#picker').isVisible());
+ await page.locator('#picker').selectOption('F:R:quads:whole');
+ assert.equal(await page.locator('#status').textContent(),'Right front of thigh');
+ await page.locator('#alternative summary').click();
+ await page.locator('#more summary').click();await page.getByRole('button',{name:'Draw an area'}).click();
+ const p=await at(287,420); await page.mouse.move(p.x,p.y);await page.mouse.down();await page.mouse.move(p.x+10,p.y+12);await page.mouse.up();
+ assert.equal(await svg.locator('.draw-stroke').count(),1);
+ await page.getByRole('button',{name:'Back to tapping'}).click();
+ assert.equal(await svg.getAttribute('data-mode'),'area');
+ assert.equal(await storage(),store);
+ console.log(engine.name(),width,height,'PASS',16,'fixed-position taps, reverse side, undo, optional keyboard/draw, no storage');
+ await page.close();
+ }}finally{await b.close();}
+ }
+})().catch(e=>{console.error(e);process.exitCode=1;});
