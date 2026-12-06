@@ -23,7 +23,7 @@ window.FEMALE_MAP = {
           "fill": "#a99c78",
           "stroke": "#736c55",
           "stroke-width": "2.5",
-          "d": "M287 49 C288 31 300 22 316 20 C333 18 349 27 354 48 Z"
+          "d": "M292 49 C294 38 304 31 317 30 C331 29 343 35 347 48 Z"
         },
         {
           "fill": "#c7bd9b",
@@ -37,7 +37,7 @@ window.FEMALE_MAP = {
           "stroke": "#817759",
           "stroke-width": "2.3",
           "stroke-linecap": "round",
-          "d": "M293 38 C310 25 330 25 342 37"
+          "d": "M300 41 C311 34 327 33 338 40"
         },
         {
           "fill": "none",
