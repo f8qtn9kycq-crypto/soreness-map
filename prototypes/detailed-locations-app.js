@@ -61,7 +61,7 @@
     if(!complete)state.selected=null;
     state.undo=null;state.undoReason=null;render();$('part-title').focus({preventScroll:true});
   }
-  function decoration(view){return `<path class="outline" d="${view.outline}"/>${view.hairBack?`<path class="hair" d="${view.hairBack}"/>`:''}${view.art.map(a=>`<path class="art" d="${a.path}"/>`).join('')}${view.hairFront?`<path class="hair" d="${view.hairFront}"/>`:''}${(view.hairLines||[]).map(d=>`<path class="hair-lines" d="${d}"/>`).join('')}`;}
+  function decoration(view){return `<path class="outline" d="${view.outline}"/>${view.hairBack?`<path class="hair" d="${view.hairBack}"/>`:''}${view.art.map(a=>`<path class="art" d="${a.path}"/>`).join('')}${view.hairFront?`<path class="hair" d="${view.hairFront}"/>`:''}${(view.hairLines||[]).map(d=>`<path class="hair-lines" d="${d}"/>`).join('')}${((view.frontHair||view.rearHair) ? `<g pointer-events="none">${(view.frontHair||view.rearHair).map(path=>`<path ${Object.entries(path).map(([k,d])=>`${k}="${d}"`).join(' ')}/>`).join('')}</g>` : '')}`;}
   function renderMap(){
     $('body-zoom').setAttribute('aria-label',t('bodyFocus'));
     $('body-zoom').innerHTML=[button('body-mode','full',t('bodyFull'),state.bodyMode==='full'),button('body-mode','focus',t('bodyFocus'),state.bodyMode==='focus'&&state.bodyZoom===1),button('body-mode','closer',t('bodyCloser'),state.bodyMode==='focus'&&state.bodyZoom===2)].join('');
