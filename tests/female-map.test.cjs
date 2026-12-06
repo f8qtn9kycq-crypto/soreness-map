@@ -44,3 +44,16 @@ clickAt(['deltoid.R']);assert.equal(clicks.run('S.sel'),null);assert.equal(click
 console.log('PASS 點圖單一命中開啟／重疊不代選／空白不選，座標轉換與原觸發點還原');
 
 assert(map.views.F.art.every(a=>a.slug==='head'));assert(map.views.B.art.every(a=>a.slug==='head'));console.log('PASS 體表輪廓不渲染內部肌肉解剖線，互動位置維持不變');
+
+// Both retained legacy display modes consume the same paired hair asset.
+for(const [view,key] of [['F','frontHair'],['B','rearHair']]){
+ const paths=map.views[view][key];assert(paths.length>0);
+ for(const tap of [0,1]){
+  const html=a.run(`body('${view}',{},${tap})`);
+  const hair=html.match(/<g pointer-events="none">([\s\S]*?)<\/g>/)?.[1];assert(hair);
+  for(const p of paths)assert(hair.includes(`d="${p.d}"`));
+  const other=map.views[view==='F'?'B':'F'][view==='F'?'rearHair':'frontHair'];
+  for(const p of other)assert(!hair.includes(`d="${p.d}"`));
+ }
+}
+console.log('PASS 舊版記錄與回看都顯示正背面髮型，裝飾不攔截點擊');

@@ -156,7 +156,9 @@ return `<div class="map-list"><label for="map-part">${i('choosePosition')}</labe
 function body(v,data,tap){
  if(!mapAvailable)return `<p role="status" class="mut">${i('mapUnavailable')}</p>`;
  const view=femaleMap.views[v],locations=femaleMap.locations.filter(p=>p.view===v);
- const decoration=`<path class="outline" d="${view.outline}"/>${view.hairBack?`<path class="hair" d="${view.hairBack}"/>`:''}${view.art.map(a=>`<path class="art ${a.slug==='head'?'head':''}" d="${a.path}"/>`).join('')}${view.hairFront?`<path class="hair" d="${view.hairFront}"/>`:''}${(view.hairLines||[]).map(d=>`<path class="hair-lines" d="${d}"/>`).join('')}`;
+ const hairPaths=v==='F'?view.frontHair:view.rearHair;
+ const pairedHair=hairPaths?.length?`<g pointer-events="none">${hairPaths.map(path=>`<path ${Object.entries(path).map(([key,value])=>`${key}="${value}"`).join(' ')}/>`).join('')}</g>`:'';
+ const decoration=`<path class="outline" d="${view.outline}"/>${view.hairBack?`<path class="hair" d="${view.hairBack}"/>`:''}${view.art.map(a=>`<path class="art ${a.slug==='head'?'head':''}" d="${a.path}"/>`).join('')}${view.hairFront?`<path class="hair" d="${view.hairFront}"/>`:''}${(view.hairLines||[]).map(d=>`<path class="hair-lines" d="${d}"/>`).join('')}${pairedHair}`;
  const regions=locations.map(p=>{const k=p.id+'.'+p.side,d=data[k],on=d&&d.s>0,cur=tap&&(isJ(p.id)?'j':'m')===S.layer;if(!on&&!cur)return '';
  const attrs=cur?`data-k="${k}" data-location="${k}" tabindex="0" role="button" aria-label="${name(k)}${on?' '+d.s+'/10':''}"`:'class="ro"';
  return `<g ${attrs}><path class="map-hit${on?' has':''}"${cur?' data-hit="true"':''} d="${p.path}"${on?` style="fill:${col(d.s)}"`:''}/>${on?`<text x="${p.labelPoint[0]}" y="${p.labelPoint[1]}" text-anchor="middle" dominant-baseline="middle" font-size="${tap?30:64}" font-weight="700" fill="#111" stroke="#fff" stroke-width="1" paint-order="stroke" pointer-events="none">${d.s}</text>`:''}</g>`;
