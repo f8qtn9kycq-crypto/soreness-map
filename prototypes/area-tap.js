@@ -6,10 +6,24 @@
     zh:{eyebrow:'互動預覽 · 不會儲存',title:'點選痠痛部位',area:'點選部位',draw:'手繪',F:'正面',B:'背面',tip:'點一下人體，即可選取整塊。',brush:'用手指畫出範圍；不會儲存。',outside:'這裡沒有可選部位。',pick:'這裡有重疊部位，請選一個。',picker:'選擇部位',alternate:'也可用部位清單',map:'人體示意',removed:'已取消',removeLabel:'移除',drawn:'已標出手繪範圍。',clear:'清除手繪',limit:'此圖只記錄感覺的位置，不辨識肌肉傷病，也不會讀取或儲存任何紀錄。',R:'右',L:'左',traps:'肩上方',adductors:'大腿內側',itBand:'大腿外側',inner:'胸內側（靠胸骨）',outer:'胸外側（靠手臂）'},
     en:{eyebrow:'Interactive preview · nothing is saved',title:'Select a sore area',area:'Tap an area',draw:'Draw',F:'Front',B:'Back',tip:'Tap once to select an entire area.',brush:'Draw a range with one finger. Nothing is saved.',outside:'No selectable area here.',pick:'These areas overlap. Pick one.',picker:'Choose an area',alternate:'Choose from a list',map:'body diagram',removed:'Removed',removeLabel:'Remove',drawn:'Drawing marked.',clear:'Clear drawing',limit:'This diagram logs where you feel discomfort. It does not identify an injury, and no records are read or saved.',R:'Right ',L:'Left ',traps:'upper shoulder',adductors:'inner thigh',itBand:'outer thigh',inner:'inner chest (near sternum)',outer:'outer chest (near arm)'}
   };
+  Object.assign(labels.zh,{tip:'點一下你覺得痠痛的位置。',alternate:'用清單選',more:'更多',area:'回到點選',draw:'手繪範圍',limit:'只標記感覺的位置，不辨識肌肉傷病。',inner:'胸內側',outer:'胸外側',directions:'人體方向',headArms:'肩頸與手臂',torso:'胸腹與背部',legs:'髖腿與腳',other:'其他部位',summary:n=>'已選 '+n+' 處'});
+  Object.assign(labels.en,{tip:'Tap where you feel sore.',alternate:'Choose from a list',more:'More',area:'Back to tapping',draw:'Draw an area',limit:'Marks where you feel sore, not a muscle injury.',inner:'inner chest',outer:'outer chest',directions:'Body view',headArms:'Neck, shoulders and arms',torso:'Chest, belly and back',legs:'Hips, legs and feet',other:'Other areas',summary:n=>n+' areas selected'});
+  const plain={
+    scm:['頸前側','front of neck'],deltoid:['肩外側','outer shoulder'],rearDelt:['肩後側','back of shoulder'],rotator:['肩胛外側','outer shoulder blade'],
+    biceps:['上臂前側','front of upper arm'],triceps:['上臂後側','back of upper arm'],forearmF:['前臂掌側','palm side of forearm'],forearmE:['前臂背側','back of forearm'],
+    abs:['腹部前側','front of belly'],obliques:['腹部外側','side of belly'],rhomboid:['肩胛骨內側','inner shoulder blade'],lats:['背外側','outer back'],erector:['脊椎旁','beside spine'],
+    hipFlexor:['髖前側','front of hip'],gluteMax:['臀部','buttock'],gluteMed:['髖外上側','upper outer hip'],quads:['大腿前側','front of thigh'],hamstrings:['大腿後側','back of thigh'],
+    shin:['小腿前側','shin'],calf:['小腿後側','calf'],achilles:['腳跟後方','back of heel']
+  };
+  const zones={
+    headArms:['scm','traps','deltoid','rearDelt','rotator','biceps','triceps','forearmF','forearmE'],
+    torso:['chest','abs','obliques','rhomboid','lats','erector'],
+    legs:['hipFlexor','gluteMax','gluteMed','quads','adductors','itBand','hamstrings','shin','calf','achilles']
+  };
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, outline, gesture=null;
   const selected=new Map(), strokes={F:[],B:[]};
   const t=k=>labels[lang][k];
-  const name=r=>t(r.side)+(t(r.zone||r.id)||regions.get(r.id)?.[lang]||r.id);
+  const name=r=>t(r.side)+(t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id);
   const key=r=>[r.view,r.side,r.id,r.zone||'whole'].join(':');
   const say=message=>{$('status').textContent=message;};
   function make(tag,at={}) {
@@ -23,23 +37,41 @@
     if(action){item.type='button';item.addEventListener('click',action);}
     return item;
   }
-  function repaintSelection(){
+  let expanded=false;
+  function repaintSelection(restoreFocus=false){
     for(const {r,shape} of pathList) shape.setAttribute('aria-selected',String(selected.has(key(r))));
-    $('selected').replaceChildren(...[...selected.values()].map(r=>{
+    const root=$('selected'), items=[...selected.values()];
+    root.replaceChildren();
+    let list=root, disclosure;
+    if(items.length>1){
+      const details=node('details');details.open=expanded;
+      disclosure=node('summary',t('summary')(items.length));
+      list=node('div');list.className='row';
+      details.append(disclosure,list);root.append(details);
+      details.addEventListener('toggle',()=>{expanded=details.open;});
+    }else expanded=false;
+    for(const r of items){
       const item=node('button',name(r)+(r.view!==view?' · '+t(r.view):'')+' ×',()=>{
-        selected.delete(key(r));repaintSelection();say(t('removed')+'：'+name(r));
+        selected.delete(key(r));say(t('removed')+'：'+name(r));repaintSelection(true);
       });
-      item.setAttribute('aria-label',t('removeLabel')+'：'+name(r));
-      return item;
-    }));
-    if(strokes[view].length) $('selected').append(node('button',t('clear'),()=>{strokes[view]=[];renderMap();say(t('brush'));}));
+      item.className='remove';item.setAttribute('aria-label',t('removeLabel')+'：'+name(r));
+      list.append(item);
+    }
+    if(strokes[view].length && mode==='draw') root.append(node('button',t('clear'),()=>{strokes[view]=[];renderMap();say(t('brush'));$('back-to-tap').focus();}));
+    if(restoreFocus)(disclosure||root.querySelector('button')||$('views').querySelector('[aria-pressed="true"]')).focus();
+    $('tip').hidden=selected.size>0||mode==='draw'||!$('feedback').hidden;
   }
-  function toggle(r) {
+  function feedback(message=''){
+    const el=$('feedback');el.textContent=message;el.hidden=!message;
+    $('tip').hidden=selected.size>0||mode==='draw'||!!message;
+    if(message)say(message);
+  }
+  function toggle(r, restoreFocus=false) {
     const id=key(r);
     if(selected.has(id)){ selected.delete(id);say(t('removed')+'：'+name(r)); }
     else { selected.set(id,r);say(name(r)); }
-    $('candidates').hidden=true;
-    repaintSelection();
+    $('candidates').hidden=true;feedback();
+    repaintSelection(restoreFocus);
   }
   function renderMap(){
     const art=window.FREEHAND_ART.get(view);
@@ -88,7 +120,13 @@
     drawingLayer=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});
     svg.append(drawingLayer);
     repaintStrokes();repaintSelection();
-    $('picker').replaceChildren(new Option(t('picker'),''), ...pathList.map(({r})=>new Option(name(r),key(r))));
+    const opts=new Map();
+    for(const {r} of pathList){
+      const group=Object.keys(zones).find(g=>zones[g].includes(r.id))||'other';
+      if(!opts.has(group)){const opt=node('optgroup');opt.label=t(group);opts.set(group,opt);}
+      opts.get(group).append(new Option(name(r),key(r)));
+    }
+    $('picker').replaceChildren(new Option(t('picker'),''), ...['headArms','torso','legs','other'].map(g=>opts.get(g)).filter(Boolean));
     $('candidates').hidden=true;
   }
   function repaintStrokes(){
@@ -126,8 +164,8 @@
     const candidates=$('candidates');candidates.hidden=true;
     const hits=outline.isPointInFill(p)?pathList.filter(({r,shape,cut})=>shape.isPointInFill(p)&&(cut===null || (r.rightHalf?p.x>=cut:p.x<cut))):[];
     if(hits.length===1)toggle(hits[0].r);
-    else if(hits.length>1){candidates.replaceChildren(...hits.map(({r})=>node('button',name(r),()=>toggle(r))));candidates.hidden=false;say(t('pick'));}
-    else say(t('outside'));
+    else if(hits.length>1){candidates.replaceChildren(...hits.map(({r})=>node('button',name(r),()=>toggle(r,true))));candidates.hidden=false;feedback(t('pick'));}
+    else feedback(t('outside'));
   });
   $('picker').addEventListener('change',event=>{
     if(mode!=='area')return;
@@ -140,15 +178,18 @@
     $('language').textContent=lang==='zh'?'EN':'中文';
     $('alternative').querySelector('summary').textContent=t('alternate');
     $('alternative').hidden=mode!=='area';$('picker-label').textContent=t('picker');
+    $('more').hidden=mode==='draw';$('more').querySelector('summary').textContent=t('more');
+    $('back-to-tap').hidden=mode!=='draw';$('views').setAttribute('aria-label',t('directions'));$('tip').textContent=t('tip');
     for(const b of document.querySelectorAll('button[data-mode],button[data-view]')){
       const value=b.dataset.mode||b.dataset.view;
       b.textContent=t(value);b.setAttribute('aria-pressed',String(value===(b.dataset.mode?mode:view)));
     }
-    renderMap();say(t(mode==='area'?'tip':'brush'));
+    feedback(mode==='draw'?t('brush'):'');renderMap();if(mode==='area')say('');
   }
   for(const b of document.querySelectorAll('button[data-mode],button[data-view]')) b.addEventListener('click',()=>{
-    if(b.dataset.mode) mode=b.dataset.mode;else view=b.dataset.view;
+    if(b.dataset.mode){mode=b.dataset.mode;$('more').open=false;$('alternative').open=false;}else view=b.dataset.view;
     gesture=null;sync();
+    if(b.dataset.mode)(mode==='draw'?$('back-to-tap'):$('views').querySelector('[aria-pressed="true"]')).focus();
   });
   $('language').addEventListener('click',()=>{lang=lang==='zh'?'en':'zh';sync();});
   sync();
