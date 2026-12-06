@@ -18,7 +18,7 @@ jobs:
       - run: node scripts/build-detailed-location-catalog.cjs && git diff --exit-code -- docs/detailed-location-catalog.md
       - run: python3 scripts/build-female-map.py && git diff --exit-code -- assets/female-map.js docs/female-map-locations.md
   browser-qa:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: 安裝測試用瀏覽器（不加入產品依賴）
