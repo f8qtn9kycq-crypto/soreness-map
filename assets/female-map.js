@@ -30,7 +30,7 @@ window.FEMALE_MAP = {
           "stroke": "#736c55",
           "stroke-width": "2.5",
           "stroke-linejoin": "round",
-          "d": "M257 135 C250 85 272 42 320 42 C368 42 390 85 383 135 L375 134 Q374 113 368 103 C340 101 302 92 276 75 Q264 100 265 137 Z"
+          "d": "M257 135 C250 85 272 42 320 42 C368 42 390 85 383 135 L375 134 C374 121 373 111 367 103 C334 104 297 91 277 73 C267 89 264 113 265 137 Z"
         },
         {
           "fill": "none",
@@ -44,21 +44,14 @@ window.FEMALE_MAP = {
           "stroke": "#817759",
           "stroke-width": "2.3",
           "stroke-linecap": "round",
-          "d": "M283 63 C307 75 339 96 366 102"
+          "d": "M279 69 C300 87 333 100 364 99 Q369 99 371 96"
         },
         {
           "fill": "none",
           "stroke": "#817759",
           "stroke-width": "2.3",
           "stroke-linecap": "round",
-          "d": "M296 54 C317 62 345 86 370 96"
-        },
-        {
-          "fill": "none",
-          "stroke": "#817759",
-          "stroke-width": "2.3",
-          "stroke-linecap": "round",
-          "d": "M274 79 C290 90 316 98 343 100"
+          "d": "M296 53 C316 60 338 82 358 90 Q364 92 368 91"
         }
       ]
     },
