@@ -15,13 +15,51 @@ window.FEMALE_MAP = {
           "path": "M278 205 C293 225 307 231 320 231 C333 231 347 225 362 205"
         }
       ],
-      "hairBack": "M289 46 C289 31 302 22 320 22 C339 22 353 32 354 46 Z",
-      "hairFront": "M257 135 C250 85 272 42 320 42 C368 42 390 85 383 135 L375 134 Q374 113 368 103 C340 101 302 92 276 75 Q264 100 265 137 Z",
-      "hairLines": [
-        "M286 61 C310 82 337 96 366 101",
-        "M301 54 C325 68 352 90 369 96",
-        "M282 69 C303 85 328 95 352 98",
-        "M301 34 Q320 22 342 39"
+      "hairBack": "",
+      "hairFront": "",
+      "hairLines": [],
+      "frontHair": [
+        {
+          "fill": "#a99c78",
+          "stroke": "#736c55",
+          "stroke-width": "2.5",
+          "d": "M287 49 C288 31 300 22 316 20 C333 18 349 27 354 48 Z"
+        },
+        {
+          "fill": "#c7bd9b",
+          "stroke": "#736c55",
+          "stroke-width": "2.5",
+          "stroke-linejoin": "round",
+          "d": "M257 135 C250 85 272 42 320 42 C368 42 390 85 383 135 L375 134 Q374 113 368 103 C340 101 302 92 276 75 Q264 100 265 137 Z"
+        },
+        {
+          "fill": "none",
+          "stroke": "#817759",
+          "stroke-width": "2.3",
+          "stroke-linecap": "round",
+          "d": "M293 38 C310 25 330 25 342 37"
+        },
+        {
+          "fill": "none",
+          "stroke": "#817759",
+          "stroke-width": "2.3",
+          "stroke-linecap": "round",
+          "d": "M283 63 C307 75 339 96 366 102"
+        },
+        {
+          "fill": "none",
+          "stroke": "#817759",
+          "stroke-width": "2.3",
+          "stroke-linecap": "round",
+          "d": "M296 54 C317 62 345 86 370 96"
+        },
+        {
+          "fill": "none",
+          "stroke": "#817759",
+          "stroke-width": "2.3",
+          "stroke-linecap": "round",
+          "d": "M274 79 C290 90 316 98 343 100"
+        }
       ]
     },
     "B": {
