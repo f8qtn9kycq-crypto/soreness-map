@@ -20,10 +20,14 @@
     torso:['chest','abs','obliques','rhomboid','lats','erector'],
     legs:['hipFlexor','gluteMax','gluteMed','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
-  let lang='zh', view='F', mode='area', pathList=[], drawingLayer, outline, gesture=null;
+  let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
   const selected=new Map(), strokes={F:[],B:[]};
+  const laneLabels={zh:{outer:'外側',center:'中間',inner:'內側'},en:{outer:'outer',center:'middle',inner:'inner'}};
+  const limbIds=new Set(['biceps','forearmF','shin']);
   const t=k=>labels[lang][k];
-  const name=r=>t(r.side)+(t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id);
+  const name=r=>t(r.side)+(t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id)+(r.lane?(lang==='zh'?' · ':' — ')+laneLabels[lang][r.lane]:'');
+  const selectionKey=r=>key(r)+(r.lane?':'+r.lane:'');
+  const pointAt=(x,y)=>new DOMPoint(x,y);
   const key=r=>[r.view,r.side,r.id,r.zone||'whole'].join(':');
   const say=message=>{$('status').textContent=message;};
   function make(tag,at={}) {
@@ -39,7 +43,10 @@
   }
   let expanded=false;
   function repaintSelection(restoreFocus=false){
-    for(const {r,shape} of pathList) shape.setAttribute('aria-selected',String(selected.has(key(r))));
+    for(const {r,shape} of pathList) shape.setAttribute('aria-selected',String([...selected.values()].some(item=>key(item)===key(r))));
+    selectionLayer.replaceChildren(...[...selected.values()].filter(r=>r.view===view).map(r=>make('path',{
+      class:'selected-mark',d:r.mark,'data-mark':selectionKey(r)
+    })));
     const root=$('selected'), items=[...selected.values()];
     root.replaceChildren();
     let list=root, disclosure;
@@ -52,7 +59,7 @@
     }else expanded=false;
     for(const r of items){
       const item=node('button',name(r)+(r.view!==view?' · '+t(r.view):'')+' ×',()=>{
-        selected.delete(key(r));say(t('removed')+'：'+name(r));repaintSelection(true);
+        selected.delete(selectionKey(r));say(t('removed')+'：'+name(r));repaintSelection(true);
       });
       item.className='remove';item.setAttribute('aria-label',t('removeLabel')+'：'+name(r));
       list.append(item);
@@ -67,7 +74,7 @@
     if(message)say(message);
   }
   function toggle(r, restoreFocus=false) {
-    const id=key(r);
+    const id=selectionKey(r);
     if(selected.has(id)){ selected.delete(id);say(t('removed')+'：'+name(r)); }
     else { selected.set(id,r);say(name(r)); }
     $('candidates').hidden=true;feedback();
@@ -97,7 +104,9 @@
       location(side,'chest','outer',[[209,350],[270,338],[270,440],[202,434]]),
       location(side,'chest','inner',[[270,338],[320,336],[320,438],[270,440]]),
       location(side,'itBand',null,[[155,726],[248,726],[264,969],[171,969]]),
-      location(side,'adductors',null,[[248,726],[320,726],[315,969],[264,969]])
+      location(side,'adductors',null,[[248,726],[320,726],[315,969],[264,969]]),
+      location(side,'forearmF',null,[[115,516],[178,516],[158,570],[121,643],[65,643],[99,557]]),
+      location(side,'shin',null,[[210,1065],[320,1065],[320,1305],[233,1305]])
     ] : [
       location(side,'traps',null,[[979,269],[1113,246],[1124,316],[1051,360],[975,370]]),
       location(side,'itBand',null,[[929,740],[1066,740],[1086,966],[981,966]]),
@@ -106,7 +115,7 @@
     // Keep the detailed locations available through the optional list. The
     // new broad areas take precedence on the figure and never ask a user to
     // distinguish anatomy just to select a place near a surface landmark.
-    const replaced=new Set(['traps','chest','adductors','itBand']);
+    const replaced=new Set(['traps','chest','adductors','itBand',...(view==='F'?['forearmF','shin']:[])]);
     const detailOnly=new Set(['quads','hamstrings']);
     const regionShapes=map.locations.filter(r=>r.view===view&&!r.id.startsWith('j')&&!replaced.has(r.id))
       .map(r=>({...r,detailOnly:detailOnly.has(r.id)}));
@@ -117,8 +126,9 @@
     const decoration=make('g',{class:'on-body'});
     decoration.innerHTML=art.decoration;
     svg.append(decoration);
+    selectionLayer=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});
     drawingLayer=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});
-    svg.append(drawingLayer);
+    svg.append(selectionLayer,drawingLayer);
     repaintStrokes();repaintSelection();
     const opts=new Map();
     for(const {r} of pathList){
@@ -135,6 +145,33 @@
       d:points.length===1?`M ${points[0].x} ${points[0].y} l .1 0`:points.map((p,i)=>`${i?'L':'M'} ${p.x} ${p.y}`).join(' '),
       class:'draw-stroke'
     })));
+  }
+  function selectionAt({r,shape},p){
+    const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
+    const box=shape.getBBox();
+    let at=p;
+    if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
+    if(!at)for(const yy of [.50,.35,.65,.2,.8]){
+      for(const xx of [.50,.35,.65,.2,.8]){
+        const x=box.x+box.width*xx,y=box.y+box.height*yy;
+        if(inside(x,y)){at=pointAt(x,y);break;}
+      }
+      if(at)break;
+    }
+    if(!at)return null;
+    const sideLeft=r.view==='F'?r.side==='R':r.side==='L';
+    const lane=p&&limbIds.has(r.id)&&window.areaTapLineLane.mark({
+      x:p.x,y:p.y,outerOnLeft:sideLeft,inside,length:Math.min(58,box.height*.54)
+    });
+    if(lane)return {...r,lane:lane.side,mark:lane.samples.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ')};
+    const x=at.x,y=at.y;
+    const insideEnds=(dx,dy)=>inside(x-dx,y-dy)&&inside(x+dx,y+dy);
+    const [dx,dy]=[[0,18],[15,0],[0,9],[8,0],[0,4],[4,0],[.1,0]].find(([a,b])=>insideEnds(a,b))||[.1,0];
+    return {...r,mark:'M'+(x-dx)+' '+(y-dy)+' L'+(x+dx)+' '+(y+dy)};
+  }
+  function selectHit(hit,p,restoreFocus=false){
+    const candidate=selectionAt(hit,p);
+    if(candidate)toggle(candidate,restoreFocus);
   }
   function point(event){
     const m=svg.getScreenCTM();if(!m)return null;
@@ -164,15 +201,15 @@
     const candidates=$('candidates');candidates.hidden=true;
     const hits=outline.isPointInFill(p)?pathList.filter(({r,shape})=>!r.detailOnly&&shape.isPointInFill(p)):[];
     const surfaceHit=hits.find(({r})=>r.surface);
-    if(surfaceHit){toggle(surfaceHit.r);return;}
-    if(hits.length===1)toggle(hits[0].r);
-    else if(hits.length>1){candidates.replaceChildren(...hits.map(({r})=>node('button',name(r),()=>toggle(r,true))));candidates.hidden=false;feedback(t('pick'));}
+    if(surfaceHit){selectHit(surfaceHit,p);return;}
+    if(hits.length===1)selectHit(hits[0],p);
+    else if(hits.length>1){candidates.replaceChildren(...hits.map(hit=>node('button',name(hit.r),()=>selectHit(hit,p,true))));candidates.hidden=false;feedback(t('pick'));}
     else feedback(t('outside'));
   });
   $('picker').addEventListener('change',event=>{
     if(mode!=='area')return;
     const match=pathList.find(({r})=>key(r)===event.target.value);
-    if(match){toggle(match.r);event.target.value='';}
+    if(match){selectHit(match,null);event.target.value='';}
   });
   function sync(){
     document.documentElement.lang=lang==='zh'?'zh-Hant':'en';

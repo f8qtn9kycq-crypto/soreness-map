@@ -40,13 +40,37 @@ const model={
    assert.equal(await shape.getAttribute('aria-selected'),'true',key+' '+(await page.locator('#status').textContent()));
    assert.equal(await page.locator('#selected button').textContent(),label+' ×');
    assert(!(await page.locator('#candidates').isVisible()));
-   assert.deepEqual(await shape.evaluate(p=>[getComputedStyle(p).fill,getComputedStyle(p).stroke,getComputedStyle(p).fillOpacity]),['rgb(52, 126, 112)','none','1']);
+   assert.equal(await shape.evaluate(p=>getComputedStyle(p).fill),'rgba(0, 0, 0, 0)');
+   const mark=svg.locator('.selected-mark');assert.equal(await mark.count(),1);
+   assert.deepEqual(await mark.evaluate(p=>[getComputedStyle(p).fill,getComputedStyle(p).stroke,getComputedStyle(p).strokeWidth]),['none','rgb(198, 107, 114)','3px']);
    if(process.env.SCREENSHOT_PREFIX&&engine.name()==='webkit'&&width===390&&height===664&&id==='traps'&&side==='R') await page.screenshot({path:process.env.SCREENSHOT_PREFIX+'-'+v+'-iphone13.png'});
    await tap(x,y);
-   assert.equal(await shape.getAttribute('aria-selected'),'false');
+   assert.equal(await shape.getAttribute('aria-selected'),'false');assert.equal(await svg.locator('.selected-mark').count(),0);
   }
  }
  await page.locator('[data-view=F]').click();
+ const laneFixtures=[
+  ['biceps','R',[[167,425],[181,425],[194,425]]], ['biceps','L',[[447,425],[461,425],[474,425]]],
+  ['forearmF','R',[[111,561],[130,561],[148,561]]], ['forearmF','L',[[492,561],[511,561],[529,561]]],
+  ['shin','R',[[239,1152],[267,1152],[294,1152]]], ['shin','L',[[347,1152],[375,1152],[402,1152]]],
+ ];
+ for(const [id,side,points] of laneFixtures){
+  const zone='F:'+side+':'+id+':whole';
+  const names=side==='R'?['outer','center','inner']:['inner','center','outer'];
+  const marks=[];
+  for(let i=0;i<3;i++){
+   const [x,y]=points[i];await tap(x,y);
+   const mark=svg.locator('[data-mark="'+zone+':'+names[i]+'"]');
+   assert.equal(await mark.count(),1,zone+':'+names[i]);
+   marks.push(await mark.getAttribute('d'));
+  }
+  assert.equal(await svg.locator('.selected-mark').count(),3);
+  assert.equal(new Set(marks).size,3);
+  for(const [x,y] of points)await tap(x,y);
+  assert.equal(await svg.locator('.selected-mark').count(),0);
+ }
+ await tap(0,500);
+ assert.equal(await svg.locator('.selected-mark').count(),0);
  await tap(293,386); await tap(423,817);
  assert.equal(await page.locator('#selected summary').textContent(),'已選 2 處');
  await page.locator('#selected summary').click();
@@ -66,7 +90,7 @@ const model={
  await page.getByRole('button',{name:'Back to tapping'}).click();
  assert.equal(await svg.getAttribute('data-mode'),'area');
  assert.equal(await storage(),store);
- console.log(engine.name(),width,height,'PASS',16,'fixed-position taps, reverse side, undo, optional keyboard/draw, no storage');
+ console.log(engine.name(),width,height,'PASS','16 fixed locations, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
  await page.close();
  }}finally{await b.close();}
  }

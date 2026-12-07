@@ -6,7 +6,7 @@
  function get(id){
   if(id==='F'||id==='B'){
    const v=root.FEMALE_MAP.views[id],box=v.viewBox.split(/\s+/).map(Number);
-   return {id,version,box,outline:v.outline,decoration:(v.hairBack?`<path class="hair" d="${v.hairBack}"/>`:'')+(v.hairFront?`<path class="hair" d="${v.hairFront}"/>`:'')+(v.hairLines||[]).map(d=>`<path class="hairline" d="${d}"/>`).join(''),labels:[{x:box[0]+box[2]*.18,y:70,zh:id==='F'?'右':'左',en:id==='F'?'Right':'Left'},{x:box[0]+box[2]*.82,y:70,zh:id==='F'?'左':'右',en:id==='F'?'Left':'Right'}]};
+   return {id,version,box,outline:v.outline,decoration:((v.frontHair||v.rearHair) ? `<g pointer-events="none">${(v.frontHair||v.rearHair).map(path=>`<path ${Object.entries(path).map(([k,d])=>`${k}="${d}"`).join(' ')}/>`).join('')}</g>` : '')+(v.hairBack?`<path class="hair" d="${v.hairBack}"/>`:'')+(v.hairFront?`<path class="hair" d="${v.hairFront}"/>`:'')+(v.hairLines||[]).map(d=>`<path class="hairline" d="${d}"/>`).join(''),labels:[{x:box[0]+box[2]*.18,y:70,zh:id==='F'?'右':'左',en:id==='F'?'Right':'Left'},{x:box[0]+box[2]*.82,y:70,zh:id==='F'?'左':'右',en:id==='F'?'Left':'Right'}]};
   }
   if(!['RI','RO','LI','LO'].includes(id))throw Error('Invalid surface');
   const inner=id[1]==='I',left=id[0]==='L';

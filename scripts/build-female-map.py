@@ -54,12 +54,8 @@ body_b = 'M1175.41 235.17 c ' + outlines[1][b[4][0]:b[b_end][0]].rstrip()
 # Existing body/shoulder curves are copied unchanged between the neck-root anchors.
 head_f = ' C288 223 286 214 278 205 C267 191 262 176 260 159 C252 163 248 158 248 150 C246 138 250 131 257 135 C254 90 272 48 320 45 C368 48 386 90 383 135 C390 131 394 138 392 150 C392 158 388 163 380 159 C378 178 373 192 362 205 C355 214 352 223 353.24 235.51 Z'
 head_b = ' C1110 216 1105 200 1098 191 C1086 181 1080 166 1079 151 C1071 153 1067 145 1069 135 C1070 128 1073 127 1077 132 C1076 90 1094 48 1140 45 C1186 48 1204 90 1203 132 C1207 127 1210 128 1211 135 C1213 145 1209 153 1201 151 C1200 168 1193 183 1182 194 C1176 205 1174 221 1175.41 235.17 Z'
-front_bun = 'M289 46 C289 31 302 22 320 22 C339 22 353 32 354 46 Z'
-hair_f = 'M257 135 C250 85 272 42 320 42 C368 42 390 85 383 135 L375 134 Q374 113 368 103 C340 101 302 92 276 75 Q264 100 265 137 Z'
-hair_b = 'M1077 132 C1074 89 1093 42 1140 42 C1187 42 1206 89 1203 132 C1200 166 1187 192 1165 211 C1156 209 1148 204 1140 204 C1132 204 1124 209 1115 211 C1093 192 1080 166 1077 132 Z'
-bun = 'M1095 99 C1090 64 1109 44 1139 46 C1170 44 1188 64 1184 96 C1180 132 1159 151 1137 149 C1114 148 1100 129 1095 99 Z'
-front_lines = ['M286 61 C310 82 337 96 366 101', 'M301 54 C325 68 352 90 369 96', 'M282 69 C303 85 328 95 352 98', 'M301 34 Q320 22 342 39']
-back_lines = ['M1106 95 C1099 71 1115 51 1137 52 C1160 50 1177 69 1173 93 C1170 119 1152 137 1136 135', 'M1120 99 C1108 83 1122 61 1140 61 C1161 60 1166 84 1153 100', 'M1083 136 Q1101 168 1122 179', 'M1097 175 Q1105 192 1118 202', 'M1197 136 Q1179 168 1158 179', 'M1183 175 Q1175 192 1162 202', 'M1130 153 Q1134 178 1125 198', 'M1150 153 Q1146 178 1155 198']
+front_hair = [{'fill': '#a99c78', 'stroke': '#736c55', 'stroke-width': '2.5', 'd': 'M292 49 C294 38 304 31 317 30 C331 29 343 35 347 48 Z'}, {'fill': '#c7bd9b', 'stroke': '#736c55', 'stroke-width': '2.5', 'stroke-linejoin': 'round', 'd': 'M257 135 C250 85 272 42 320 42 C368 42 390 85 383 135 L375 134 C374 121 373 111 367 103 C334 104 297 91 277 73 C267 89 264 113 265 137 Z'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M300 41 C311 34 327 33 338 40'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M279 69 C300 87 333 100 364 99 Q369 99 371 96'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M296 53 C316 60 338 82 358 90 Q364 92 368 91'}]
+rear_hair = [{'fill': '#c7bd9b', 'stroke': '#736c55', 'stroke-width': '2.5', 'stroke-linejoin': 'round', 'd': 'M1077 132 C1071 104 1081 69 1107 50 C1123 37 1141 36 1159 43 C1185 52 1205 81 1203 112 C1205 139 1193 169 1178 192 C1171 203 1165 211 1160 215 C1151 212 1141 202 1134 203 C1127 203 1120 209 1113 214 C1105 208 1095 191 1090 178 C1083 162 1078 146 1077 132 Z'}, {'fill': '#8e7d57', 'fill-opacity': '.46', 'stroke': 'none', 'd': 'M1096 148 C1107 159 1137 162 1156 151 C1174 141 1185 124 1190 108 C1189 127 1182 145 1160 159 C1138 172 1109 165 1096 148 Z'}, {'fill': '#675d44', 'd': 'M1093 145 C1107 158 1136 161 1156 149 C1174 139 1185 124 1190 108 C1186 127 1178 143 1158 155 C1138 167 1107 161 1093 145 Z'}, {'fill': 'none', 'stroke': '#534730', 'stroke-width': '2.4', 'stroke-linecap': 'round', 'd': 'M1118 159 Q1139 164 1157 152'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1084 119 C1089 88 1107 64 1132 47 C1142 42 1151 42 1159 46 C1178 55 1179 77 1167 102 C1156 124 1137 134 1117 130 C1098 127 1091 117 1095 104 C1100 80 1120 60 1141 50'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1103 107 C1108 87 1123 67 1142 57 C1154 51 1164 55 1166 65 C1170 83 1157 106 1140 115 C1127 122 1113 120 1106 114'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1120 114 C1125 96 1138 80 1153 69'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1083 126 C1095 145 1127 151 1151 136 C1172 123 1183 101 1185 80'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1092 145 C1107 160 1137 162 1156 151 C1178 139 1191 119 1193 99'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1091 160 Q1107 165 1119 157 M1099 177 Q1118 174 1128 158 M1110 194 Q1127 179 1135 160 M1127 202 Q1139 185 1141 160 M1146 207 Q1148 184 1148 157 M1163 204 Q1163 180 1157 152 M1177 185 Q1174 162 1167 145 M1187 167 Q1184 150 1177 136 M1194 148 Q1193 134 1186 123'}]
 chin = 'M278 205 C293 225 307 231 320 231 C333 231 347 225 362 205'
 
 outlines=[body_f+head_f,body_b+head_b]
@@ -68,8 +64,13 @@ patch_file=source/'label-points.json';patches=json.loads(patch_file.read_text())
 view_boxes={'F':['-50 -40 734 1538','140 205 360 230','-35 285 710 525','180 295 280 410','175 560 290 500','190 965 260 500'],'B':['756 0 774 1448','960 205 360 230','785 285 710 525','1000 295 280 410','995 560 290 500','1010 965 260 500']}
 def hair(view):
  if view=='F':
-  return {'hairBack':front_bun,'hairFront':hair_f,'hairLines':front_lines}
- return {'hairBack':'','hairFront':hair_b+' '+bun,'hairLines':back_lines}
+  shared = rear_hair[0]
+  strands = next(path for path in rear_hair if path.get('stroke-width') == '2.3')
+  palette = [dict(front_hair[0], stroke=shared['stroke'], **{'stroke-width': shared['stroke-width']}),
+             dict(shared, d=front_hair[1]['d'])]
+  palette.extend(dict(strands, d=path['d']) for path in front_hair[2:])
+  return {'hairBack':'','hairFront':'','hairLines':[],'frontHair':palette}
+ return {'hairBack':'','hairFront':'','hairLines':[],'rearHair':rear_hair}
 
 views={view:{'viewBox':view_boxes[view][0],'outline':outlines[n],'art':([{'slug':'head','path':chin}] if view=='F' else []),**hair(view)} for n,view in enumerate(['F','B'])}
 
