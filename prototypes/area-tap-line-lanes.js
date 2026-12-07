@@ -15,17 +15,29 @@ function mark({x,y,outerOnLeft,inside,length=52}) {
   const fraction = (x-atTap.lo)/(atTap.hi-atTap.lo);
   const lane = fraction < 1/3 ? 0 : fraction > 2/3 ? 2 : 1;
   const side = lane===1?'center':(lane===0)===outerOnLeft?'outer':'inner';
-  const samples = [];
-  let seed = x;
-  for (let i=-2;i<=2;i++) {
-    const yy = y+i*length/4;
-    const sec = crossSection(yy,seed,inside,110);
-    if(!sec) return null; // Tiny targets/edges are handled by a short local mark.
-    seed=sec.lo+(sec.hi-sec.lo)*[.20,.50,.80][lane];
-    if(!inside(seed,yy)) return null;
-    samples.push([Number(seed.toFixed(1)),Number(yy.toFixed(1))]);
+  const center = sec => sec.lo+(sec.hi-sec.lo)*[.20,.50,.80][lane];
+  const middle = center(atTap);
+  // Start from the selected lane, then follow the limb in both directions.
+  // A tap near an edge must not use the edge itself as the seed uphill.
+  for (const span of [length,length/2,length/4]) {
+    const samples = [[middle,y]];
+    let valid = true;
+    for (const direction of [-1,1]) {
+      let seed = middle;
+      for (let step=1;step<=2;step++) {
+        const yy = y+direction*step*span/4;
+        const sec = crossSection(yy,seed,inside,110);
+        if(!sec){valid=false;break;}
+        seed=center(sec);
+        if(!inside(seed,yy)){valid=false;break;}
+        const sample=[seed,yy];
+        if(direction<0)samples.unshift(sample);else samples.push(sample);
+      }
+    }
+    if(valid)return {side,samples};
   }
-  return {side,samples};
+  // Keep the chosen lane at a tapered edge, without drawing outside it.
+  return {side,samples:[[middle-.1,y],[middle+.1,y]]};
 }
 window.areaTapLineLane=Object.freeze({mark});
 })();
