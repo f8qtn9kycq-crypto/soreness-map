@@ -3,6 +3,27 @@ const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const site=process.argv[2]?pathToFileURL(process.argv[2]).href:(process.env.PROTOTYPE_URL||'http://127.0.0.1:8766/prototypes/area-tap.html');
+// These fixtures catch tapered edges before launching either browser.
+{
+  const {readFileSync}=require('node:fs');
+  const {join}=require('node:path');
+  const {runInNewContext}=require('node:vm');
+  const window={};
+  runInNewContext(readFileSync(join(__dirname,'../prototypes/area-tap-line-lanes.js'),'utf8'),{window});
+  const inside=(x,y)=>x>=12+Math.max(0,100-y)*.5&&x<=66-Math.max(0,y-100)*.32&&y>=65&&y<=135;
+  const cases=[[15,100,'outer'],[39,100,'center'],[64,100,'inner'],[24,80,'outer'],[37,131,'center'],[53,134,'inner']];
+  for(const outerOnLeft of [true,false]){
+    const transform=x=>outerOnLeft?x:80-x;
+    const contains=(x,y)=>inside(transform(x),y);
+    for(const [x,y,side] of cases){
+      const result=window.areaTapLineLane.mark({x:transform(x),y,outerOnLeft,inside:contains,length:58});
+      assert.equal(result?.side,side,'lane at '+x+','+y+' outerOnLeft='+outerOnLeft);
+      assert(result.samples.length>=2 && result.samples.every(([x,y])=>contains(x,y)), 'stroke leaves the limb');
+    }
+  }
+  assert.equal(window.areaTapLineLane.mark({x:8,y:50,outerOnLeft:true,inside,length:58}),null);
+  console.log('PASS 12 tapered and mirrored lanes, 1 outside tap');
+}
 const model={
  F:[
   ['R','traps','whole','右肩上方',204,309],['L','traps','whole','左肩上方',436,309],
