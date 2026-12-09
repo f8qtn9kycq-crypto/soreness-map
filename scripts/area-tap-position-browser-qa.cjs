@@ -157,7 +157,25 @@ const evidence=[];
    }
 
  }
- if(width===390&&height===664)await verifyContourCoverage(page,svg);
+ if(width===390&&height===664){
+   await page.locator('[data-view=F]').click();
+   // A shared forearm/wrist or forearm/elbow hit requires a choice, not silent surface precedence.
+   for(const [x,y,joint,id] of [[90,635,'手腕','jWrist'],[150,517,'手肘','jElbow']]){
+     await tap(x,y);
+     const options=page.locator('#candidates button');
+     assert.equal(await svg.locator('.selected-mark').count(),0,'no automatic mark at '+joint);
+     assert.equal(await options.filter({hasText:joint}).count(),1,'joint choice retained: '+joint);
+     assert.equal(await options.filter({hasText:'前臂'}).count(),1,'surface choice retained: '+joint);
+     await options.filter({hasText:joint}).click();
+     assert.equal(await svg.locator('.selected-mark').getAttribute('data-mark'),'F:R:'+id+':whole');
+     await page.locator('#selected button.remove').click();
+     await tap(x,y);
+     await options.filter({hasText:'前臂'}).click();
+     assert.match(await svg.locator('.selected-mark').getAttribute('data-mark'),/^F:R:forearmF:whole/);
+     await page.locator('#selected button.remove').click();
+   }
+   await verifyContourCoverage(page,svg);
+ }
  await page.locator('[data-view=F]').click();
  const laneFixtures=[
   ['biceps','R',[[167,425],[181,425],[194,425]]], ['biceps','L',[[447,425],[461,425],[474,425]]],

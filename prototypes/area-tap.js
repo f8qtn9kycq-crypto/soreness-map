@@ -244,7 +244,11 @@
     const hits=outline.isPointInFill(p)?pathList.filter(({r,shape})=>!r.detailOnly&&shape.isPointInFill(p)):[];
     const surfaceHit=hits.find(({r})=>r.surface);
     const directLimb=hits.find(({r})=>railHitIds.has(r.id));
-    const direct=surfaceHit?[surfaceHit]:hits;
+    // Surface labels remain direct, except at the forearm joint transitions.
+    // Those overlaps need a choice before either the wrist/elbow or forearm is marked.
+    const armSurface=surfaceHit&&['forearmF','forearmE'].includes(surfaceHit.r.id);
+    const sharedJoints=armSurface?hits.filter(({r})=>r.id==='jWrist'||r.id==='jElbow'):[];
+    const direct=surfaceHit?[surfaceHit,...sharedJoints]:hits;
     const matrix=svg.getScreenCTM(), near=[];
     const unit=matrix?1/Math.hypot(matrix.a,matrix.b):0;
     if(directLimb&&direct.length===1&&direct[0]===directLimb&&unit&&[-4,4].every(dx=>{
