@@ -251,14 +251,33 @@
     const direct=surfaceHit?[surfaceHit,...sharedJoints]:hits;
     const matrix=svg.getScreenCTM(), near=[];
     const unit=matrix?1/Math.hypot(matrix.a,matrix.b):0;
-    if(directLimb&&direct.length===1&&direct[0]===directLimb&&unit&&[-4,4].every(dx=>{
+    const isForearm=({r})=>r.id==='forearmF'||r.id==='forearmE';
+    const isArmJoint=({r})=>r.id==='jWrist'||r.id==='jElbow';
+    if(matrix&&direct.length===1&&(isForearm(direct[0])||isArmJoint(direct[0]))){
+      const hit=direct[0], other=isForearm(hit)?isArmJoint:isForearm;
+      const counterparts=pathList.filter(candidate=>other(candidate)&&candidate.r.side===hit.r.side);
+      const m=matrix.inverse();
+      // WebKit may round the reported touch coordinates to integer CSS pixels.
+      // Keep both choices only when a nearby point truly belongs to both shapes.
+      const d=Math.SQRT1_2;
+      const directions=[[0,-1],[0,1],[-1,0],[1,0],[-d,-d],[d,-d],[-d,d],[d,d]];
+      for(const candidate of counterparts){
+        for(const [dx,dy] of directions){
+          const pt=pointAt(p.x+dx*m.a+dy*m.c,p.y+dx*m.b+dy*m.d);
+          if(outline.isPointInFill(pt)&&hit.shape.isPointInFill(pt)&&candidate.shape.isPointInFill(pt)){
+            near.push({hit:candidate,pt});break;
+          }
+        }
+      }
+    }
+    if(!near.length&&directLimb&&direct.length===1&&direct[0]===directLimb&&unit&&[-4,4].every(dx=>{
       const point=pointAt(p.x+dx*unit,p.y);
       return directLimb.shape.isPointInFill(point)&&outline.isPointInFill(point);
     })){selectHit(directLimb,p);return;}
     if(unit){
       const eligible=pathList.filter(({r,shape})=>{
         const box=shape.getBBox();
-        return railHitIds.has(r.id)&&!direct.some(a=>key(a.r)===key(r))&&p.y>=box.y&&p.y<=box.y+box.height;
+        return railHitIds.has(r.id)&&!direct.some(a=>key(a.r)===key(r))&&!near.some(a=>key(a.hit.r)===key(r))&&p.y>=box.y&&p.y<=box.y+box.height;
       });
       for(const direction of [-1,1]){
         for(let distance=1;distance<=4;distance++){
