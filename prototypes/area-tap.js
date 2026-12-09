@@ -24,6 +24,7 @@
   const selected=new Map(), strokes={F:[],B:[]};
   const laneLabels={zh:{outer:'外側',center:'中間',inner:'內側'},en:{outer:'outer',center:'middle',inner:'inner'}};
   const limbIds=new Set(['biceps','forearmF','shin','triceps','forearmE','calf']);
+  const railHitIds=new Set([...limbIds,'itBand','adductors']);
   // Authored tangents in screen-left coordinates, mirrored for screen-right.
   // They describe surface landmarks, not anatomy, pain level or diagnosis.
   const markDirection=Object.freeze({
@@ -123,12 +124,17 @@
     ] : [
       location(side,'traps',null,[[979,269],[1113,246],[1124,316],[1051,360],[975,370]]),
       location(side,'itBand',null,[[929,740],[1066,740],[1086,966],[981,966]]),
-      location(side,'adductors',null,[[1066,740],[1143,740],[1138,966],[1086,966]])
+      location(side,'adductors',null,[[1066,740],[1143,740],[1138,966],[1086,966]]),
+      // Keep rear-arm and rear-leg rails on continuous surface lanes, not
+      // disconnected interior detail paths. Elbow/wrist/knee/ankle remain separate.
+      location(side,'triceps',null,[[978,392],[1040,392],[1040,426],[1037,464],[962,464],[965,420]]),
+      location(side,'forearmE',null,[[946,507],[1015,507],[1011,541],[974,603],[948,626],[889,626],[906,581],[929,533]]),
+      location(side,'calf',null,[[1048,1051],[1123,1051],[1136,1140],[1128,1265],[1125,1300],[1073,1300],[1042,1160]])
     ]);
     // Keep the detailed locations available through the optional list. The
     // new broad areas take precedence on the figure and never ask a user to
     // distinguish anatomy just to select a place near a surface landmark.
-    const replaced=new Set(['traps','chest','adductors','itBand',...(view==='F'?['forearmF','shin']:[])]);
+    const replaced=new Set(['traps','chest','adductors','itBand',...(view==='F'?['forearmF','shin']:['triceps','forearmE','calf'])]);
     const detailOnly=new Set(['quads','hamstrings']);
     const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id))
       .map(r=>({...r,detailOnly:detailOnly.has(r.id)}));
@@ -173,10 +179,17 @@
     }
     if(!at)return null;
     const sideLeft=r.view==='F'?r.side==='R':r.side==='L';
-    const lane=p&&limbIds.has(r.id)&&window.areaTapLineLane.mark({
+    const thighRail=r.id==='itBand'?'outer':r.id==='adductors'?'inner':null;
+    const lane=p&&limbIds.has(r.id)&&(window.areaTapLineLane.trace({
+      x:p.x,y:p.y,outerOnLeft:sideLeft,inside,height:box.height
+    })||window.areaTapLineLane.mark({
       x:p.x,y:p.y,outerOnLeft:sideLeft,inside,length:Math.min(58,box.height*.54)
-    });
+    }));
     const path=samples=>samples.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
+    if(thighRail){
+      const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:thighRail});
+      if(rail)return {...r,mark:path(rail.samples)};
+    }
     if(lane?.samples?.length>2)return {...r,lane:lane.side,mark:path(lane.samples)};
     const profile=markDirection[r.id];
     if(!profile)return null;
@@ -230,10 +243,39 @@
     const candidates=$('candidates');candidates.hidden=true;
     const hits=outline.isPointInFill(p)?pathList.filter(({r,shape})=>!r.detailOnly&&shape.isPointInFill(p)):[];
     const surfaceHit=hits.find(({r})=>r.surface);
-    if(surfaceHit){selectHit(surfaceHit,p);return;}
-    if(hits.length===1)selectHit(hits[0],p);
-    else if(hits.length>1){candidates.replaceChildren(...hits.map(hit=>node('button',name(hit.r),()=>selectHit(hit,p,true))));candidates.hidden=false;feedback(t('pick'));}
-    else feedback(t('outside'));
+    const directLimb=hits.find(({r})=>railHitIds.has(r.id));
+    const direct=surfaceHit?[surfaceHit]:hits;
+    const matrix=svg.getScreenCTM(), near=[];
+    const unit=matrix?1/Math.hypot(matrix.a,matrix.b):0;
+    if(directLimb&&direct.length===1&&direct[0]===directLimb&&unit&&[-4,4].every(dx=>{
+      const point=pointAt(p.x+dx*unit,p.y);
+      return directLimb.shape.isPointInFill(point)&&outline.isPointInFill(point);
+    })){selectHit(directLimb,p);return;}
+    if(unit){
+      const eligible=pathList.filter(({r,shape})=>{
+        const box=shape.getBBox();
+        return railHitIds.has(r.id)&&!direct.some(a=>key(a.r)===key(r))&&p.y>=box.y&&p.y<=box.y+box.height;
+      });
+      for(const direction of [-1,1]){
+        for(let distance=1;distance<=4;distance++){
+          const pt=pointAt(p.x+direction*distance*unit,p.y);
+          const matches=eligible.filter(({shape})=>outline.isPointInFill(pt)&&shape.isPointInFill(pt));
+          if(!matches.length)continue;
+          for(const hit of matches)if(!near.some(e=>key(e.hit.r)===key(hit.r)))near.push({hit,pt});
+          break;
+        }
+      }
+    }
+    if(near.length===1&&!direct.length){selectHit(near[0].hit,near[0].pt);return;}
+    if(!near.length&&direct.length===1){selectHit(direct[0],p);return;}
+    const options=[...direct.map(hit=>({hit,pt:p})),...near];
+    if(options.length){
+      candidates.replaceChildren(...options.map(({hit,pt})=>{
+        const possible=selectionAt(hit,pt);
+        return node('button',name(possible||hit.r),()=>selectHit(hit,pt,true));
+      }));
+      candidates.hidden=false;feedback(t('pick'));
+    }else feedback(t('outside'));
   });
   $('picker').addEventListener('change',event=>{
     if(mode!=='area')return;

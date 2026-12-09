@@ -38,6 +38,37 @@ const model={
   ['R','itBand','whole','右大腿外側',1247,827],['L','itBand','whole','左大腿外側',1039,827],
  ],
 };
+
+async function verifyContourCoverage(p,svg){
+const labels={biceps:'上臂前側',forearmF:'前臂掌側',shin:'小腿前側',triceps:'上臂後側',forearmE:'前臂背側',calf:'小腿後側'};
+const evidence=[];
+ for(const [view,limbs] of [['F',['biceps','forearmF','shin']],['B',['triceps','forearmE','calf']]]){
+  await p.locator('[data-view='+view+']').click();
+  for(const id of limbs) for(const side of ['R','L']) for(const level of [.3,.5,.7]) for(const which of ['outer','inner']){
+   const key=[view,side,id,'whole'].join(':');
+   const target=await svg.evaluate((el,{view,side,which,key,level})=>{
+     const shape=el.querySelector('[data-zone="'+key+'"]'),body=el.querySelector(':scope > path'),b=shape.getBBox(),y=b.y+b.height*level;
+     let span=[],run=[],last=null;const hit=x=>{const q=new DOMPoint(x,y);return shape.isPointInFill(q)&&body.isPointInFill(q);};
+     for(let x=b.x;x<=b.x+b.width;x+=.5){
+      if(hit(x)){run.push(x);last=x;}else if(last!==null){if(run.length>span.length)span=run;run=[];last=null;}
+     }
+     if(run.length>span.length)span=run;if(span.length<24)return null;
+     const screenL=(view==='F')===(side==='R'),towardL=screenL===(which==='outer'),edge=towardL?span[0]:span.at(-1);
+     const q=new DOMPoint(edge,y).matrixTransform(el.getScreenCTM());
+     return {x:q.x+(towardL?-2:2),y:q.y,extent:b.height*el.getScreenCTM().a};
+   },{view,side,which,key,level});
+   if(!target){evidence.push({view,id,side,level,which,outcome:'fixture-too-narrow'});continue;}
+   await p.touchscreen.tap(target.x,target.y);const chooser=await p.locator('#candidates').isVisible();
+   if(chooser){const option=p.locator('#candidates').getByRole('button',{name:(side==='R'?'右':'左')+labels[id]+' · '+(which==='outer'?'外側':'內側'),exact:true});if(await option.count()===1)await option.click();}
+   const marks=await svg.locator('.selected-mark').evaluateAll((ms,key)=>ms.map(m=>{const s=m.ownerSVGElement,path=s.querySelector('[data-zone="'+key+'"]'),body=s.querySelector(':scope > path'),length=m.getTotalLength();const contained=Array.from({length:31},(_,i)=>m.getPointAtLength(i*length/30)).every(pt=>body.isPointInFill(pt)&&path.isPointInFill(pt));return {id:m.getAttribute('data-mark'),length:length*m.getScreenCTM().a,contained};}),key);
+   const chosen=marks.find(m=>m.id===key+':'+which);const outcome=chosen?(chosen.contained&&chosen.length>=target.extent*.5?'pass':'short-or-outside'):marks.length?'wrong-hit':'no-hit';
+   evidence.push({view,id,side,level,which,outcome,length:chosen?+chosen.length.toFixed(1):null,extent:+target.extent.toFixed(1),chooser});
+   if(marks.length)await p.locator('#selected button.remove').first().click();
+  }
+ }
+ console.log(JSON.stringify({count:evidence.length,passed:evidence.filter(e=>e.outcome==='pass').length,failures:evidence.filter(e=>e.outcome!=='pass')}));
+ assert(evidence.every(e=>e.outcome==='pass'),'all sampled side/location/lane cases should pass');
+}
 (async()=>{
  for(const engine of [chromium,webkit]){
  const b=await engine.launch();
@@ -69,6 +100,11 @@ const model={
      assert(Math.abs(direction[0])>Math.abs(direction[1])*.8&&Math.abs(direction[1])>Math.abs(direction[0])*.2,'Reference requires a diagonal at '+key);
      const screenLeft=v==='F'?side==='R':side==='L';
      assert.equal(Math.sign(direction[0]*direction[1]),screenLeft?-1:1,'Reference direction follows side '+key);
+   }
+   if(width===390&&height===664&&(id==='adductors'||id==='itBand')){
+     const pathLength=await mark.evaluate(el=>el.getTotalLength());
+     const regionHeight=await shape.evaluate(el=>el.getBBox().height);
+     assert(pathLength>=regionHeight*.5,'thigh selection follows a substantial contour: '+key);
    }
    if(process.env.SCREENSHOT_PREFIX&&engine.name()==='webkit'&&width===390&&height===664&&id==='traps'&&side==='R') await page.screenshot({path:process.env.SCREENSHOT_PREFIX+'-'+v+'-iphone13.png'});
    await tap(x,y);
@@ -121,6 +157,7 @@ const model={
    }
 
  }
+ if(width===390&&height===664)await verifyContourCoverage(page,svg);
  await page.locator('[data-view=F]').click();
  const laneFixtures=[
   ['biceps','R',[[167,425],[181,425],[194,425]]], ['biceps','L',[[447,425],[461,425],[474,425]]],

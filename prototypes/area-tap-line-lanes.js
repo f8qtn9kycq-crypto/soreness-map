@@ -39,5 +39,34 @@ function mark({x,y,outerOnLeft,inside,length=52}) {
   // Keep the chosen lane at a tapered edge, without drawing outside it.
   return {side,samples:[[middle-.1,y],[middle+.1,y]]};
 }
-window.areaTapLineLane=Object.freeze({mark});
+// Track an inset rail through the actual hit-shape and silhouette.
+function trace({x,y,outerOnLeft,inside,height,preferSide}) {
+  const origin=crossSection(y,x,inside,110);
+  if(!origin)return null;
+  const where=(x-origin.lo)/(origin.hi-origin.lo);
+  const lane=preferSide==='outer'?(outerOnLeft?0:2):preferSide==='inner'?(outerOnLeft?2:0):where<1/3?0:where>2/3?2:1;
+  const side=lane===1?'center':(lane===0)===outerOnLeft?'outer':'inner';
+  const rail=s=>s.lo+(s.hi-s.lo)*[.14,.50,.86][lane];
+  const start=[rail(origin),y], points=[start], step=3;
+  const target=Math.max(18,height*.70);
+  let up=0,down=0;
+  const active=[true,true];
+  while(up+down<target && active.some(Boolean)){
+    for(const [ix,direction] of [[0,-1],[1,1]]){
+      if(!active[ix]||up+down>=target)continue;
+      const previous=ix===0?points[0]:points.at(-1),yy=previous[1]+step*direction;
+      let section=null;
+      for(const dx of [0,-2,2,-4,4,-6,6,-8,8,-12,12]){
+        section=crossSection(yy,previous[0]+dx,inside,110);
+        if(section)break;
+      }
+      if(!section){active[ix]=false;continue;}
+      const xx=rail(section),segment=Array.from({length:5},(_,i)=>[previous[0]+(xx-previous[0])*(i+1)/5,previous[1]+(yy-previous[1])*(i+1)/5]);
+      if(!segment.every(xy=>inside(...xy))){active[ix]=false;continue;}
+      if(ix===0){points.unshift([xx,yy]);up+=step;}else{points.push([xx,yy]);down+=step;}
+    }
+  }
+  return up+down>=Math.min(target,height*.50)?{side,samples:points}:null;
+}
+window.areaTapLineLane=Object.freeze({mark,trace});
 })();
