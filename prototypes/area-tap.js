@@ -23,7 +23,20 @@
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
   const selected=new Map(), strokes={F:[],B:[]};
   const laneLabels={zh:{outer:'外側',center:'中間',inner:'內側'},en:{outer:'outer',center:'middle',inner:'inner'}};
-  const limbIds=new Set(['biceps','forearmF','shin']);
+  const limbIds=new Set(['biceps','forearmF','shin','triceps','forearmE','calf']);
+  // Authored tangents in screen-left coordinates, mirrored for screen-right.
+  // They describe surface landmarks, not anatomy, pain level or diagnosis.
+  const markDirection=Object.freeze({
+    scm:[.2,-1,12], traps:[3,-1.5,42], chest:[3,-1.2,16], deltoid:[.2,-1,25],
+    biceps:[.22,-1,26], forearmF:[.52,-1,26], abs:[1,0,23], obliques:[.12,-1,20],
+    hipFlexor:[1,.6,18], quads:[.12,1,30], adductors:[.12,1,30], itBand:[.08,1,30], shin:[.04,1,26],
+    rhomboid:[.12,1,22], lats:[.18,1,22], erector:[.08,1,20], rearDelt:[.2,-1,25], rotator:[.2,-1,16],
+    triceps:[.22,-1,26], forearmE:[.55,-1,26], gluteMax:[1,.6,21], gluteMed:[1,.65,21],
+    hamstrings:[.1,1,29], calf:[.07,1,26], achilles:[.04,1,13],
+    jNeck:[.18,1,14], jShoulder:[.2,-1,13], jElbow:[1,.4,12], jWrist:[1,.45,10], jHand:[.55,-1,9],
+    jHip:[1,.55,13], jKnee:[1,0,13], jAnkle:[1,.1,10], jFoot:[.55,-1,11],
+    jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
+  });
   const t=k=>labels[lang][k];
   const name=r=>t(r.side)+(t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id)+(r.lane?(lang==='zh'?' · ':' — ')+laneLabels[lang][r.lane]:'');
   const selectionKey=r=>key(r)+(r.lane?':'+r.lane:'');
@@ -117,7 +130,7 @@
     // distinguish anatomy just to select a place near a surface landmark.
     const replaced=new Set(['traps','chest','adductors','itBand',...(view==='F'?['forearmF','shin']:[])]);
     const detailOnly=new Set(['quads','hamstrings']);
-    const regionShapes=map.locations.filter(r=>r.view===view&&!r.id.startsWith('j')&&!replaced.has(r.id))
+    const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id))
       .map(r=>({...r,detailOnly:detailOnly.has(r.id)}));
     for(const r of [...regionShapes,...surface]){
       const shape=make('path',{d:r.path,class:'selection','data-zone':key(r),'data-surface':String(!!r.surface)});
@@ -163,15 +176,31 @@
     const lane=p&&limbIds.has(r.id)&&window.areaTapLineLane.mark({
       x:p.x,y:p.y,outerOnLeft:sideLeft,inside,length:Math.min(58,box.height*.54)
     });
-    if(lane)return {...r,lane:lane.side,mark:lane.samples.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ')};
-    const x=at.x,y=at.y;
-    const insideEnds=(dx,dy)=>inside(x-dx,y-dy)&&inside(x+dx,y+dy);
-    const [dx,dy]=[[0,18],[15,0],[0,9],[8,0],[0,4],[4,0],[.1,0]].find(([a,b])=>insideEnds(a,b))||[.1,0];
-    return {...r,mark:'M'+(x-dx)+' '+(y-dy)+' L'+(x+dx)+' '+(y+dy)};
+    const path=samples=>samples.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
+    if(lane?.samples?.length>2)return {...r,lane:lane.side,mark:path(lane.samples)};
+    const profile=markDirection[r.id];
+    if(!profile)return null;
+    const [vx,vy,limit]=profile, norm=Math.hypot(vx,vy);
+    const ux=vx*(sideLeft?1:-1)/norm, uy=vy/norm;
+    const atLane=lane?.samples?.[0];
+    const x=atLane? atLane[0]+.1 : at.x, y=atLane?atLane[1]:at.y;
+    const half=r.zone==='inner'?Math.min(11,limit):limit;
+    const sample=d=>[x+ux*d,y+uy*d];
+    for(const distance of [half,half*.75,half*.50,half*.33,3]){
+      const samples=Array.from({length:13},(_,i)=>sample((i-6)*distance/6));
+      if(samples.every(xy=>inside(...xy)))return {...r,...(lane?{lane:lane.side}:{}),mark:path([samples[0],samples.at(-1)])};
+    }
+    // Near the boundary a short one-sided stroke can keep the authored tangent.
+    // Never substitute a generic horizontal/vertical dash.
+    for(const direction of [1,-1]){
+      const samples=Array.from({length:7},(_,i)=>sample(i*direction));
+      if(samples.every(xy=>inside(...xy)))return {...r,...(lane?{lane:lane.side}:{}),mark:path([samples[0],samples.at(-1)])};
+    }
+    return null;
   }
   function selectHit(hit,p,restoreFocus=false){
     const candidate=selectionAt(hit,p);
-    if(candidate)toggle(candidate,restoreFocus);
+    if(candidate)toggle(candidate,restoreFocus);else feedback(t('outside'));
   }
   function point(event){
     const m=svg.getScreenCTM();if(!m)return null;

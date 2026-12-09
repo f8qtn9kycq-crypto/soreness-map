@@ -63,11 +63,63 @@ const model={
    assert(!(await page.locator('#candidates').isVisible()));
    assert.equal(await shape.evaluate(p=>getComputedStyle(p).fill),'rgba(0, 0, 0, 0)');
    const mark=svg.locator('.selected-mark');assert.equal(await mark.count(),1);
-   assert.deepEqual(await mark.evaluate(p=>[getComputedStyle(p).fill,getComputedStyle(p).stroke,getComputedStyle(p).strokeWidth]),['none','rgb(198, 107, 114)','3px']);
+   assert.deepEqual(await mark.evaluate(p=>[getComputedStyle(p).fill,getComputedStyle(p).stroke,getComputedStyle(p).strokeWidth]),['none','rgb(214, 130, 134)','2.5px']);
+   if(id==='traps'||id==='chest'){
+     const direction=await mark.evaluate(el=>{const a=el.getPointAtLength(0),b=el.getPointAtLength(el.getTotalLength());return [b.x-a.x,b.y-a.y];});
+     assert(Math.abs(direction[0])>Math.abs(direction[1])*.8&&Math.abs(direction[1])>Math.abs(direction[0])*.2,'Reference requires a diagonal at '+key);
+     const screenLeft=v==='F'?side==='R':side==='L';
+     assert.equal(Math.sign(direction[0]*direction[1]),screenLeft?-1:1,'Reference direction follows side '+key);
+   }
    if(process.env.SCREENSHOT_PREFIX&&engine.name()==='webkit'&&width===390&&height===664&&id==='traps'&&side==='R') await page.screenshot({path:process.env.SCREENSHOT_PREFIX+'-'+v+'-iphone13.png'});
    await tap(x,y);
    assert.equal(await shape.getAttribute('aria-selected'),'false');assert.equal(await svg.locator('.selected-mark').count(),0);
   }
+ }
+ // Exhaustive list selection checks every available location, including small joints
+ // that can also legitimately produce disambiguation when tapped on the figure.
+ if(width===390&&height===664){
+   let coverage=0;
+   for(const v of ['F','B']){
+     await page.locator('[data-view='+v+']').click();
+     await page.locator('#alternative summary').click();
+     const options=await page.locator('#picker option[value]').evaluateAll(xs=>xs.map(x=>x.value).filter(Boolean));
+     assert(options.some(key=>key.includes(':jKnee:')),'joint coverage missing on '+v);
+     for(const key of options){
+       await page.locator('#picker').selectOption(key);
+       const mark=svg.locator('.selected-mark');
+       assert.equal(await mark.count(),1,'one mark for '+key);
+       const contained=await mark.evaluate((el,key)=>{
+         const svg=el.ownerSVGElement,body=svg.querySelector(':scope > path'),hit=svg.querySelector('[data-zone="'+key+'"]');
+         const length=el.getTotalLength();
+         return length>=5.95&&Array.from({length:25},(_,i)=>el.getPointAtLength(i*length/24)).every(p=>body.isPointInFill(p)&&hit.isPointInFill(p));
+       },key);
+       assert(contained,'stroke must stay in '+key);
+       await page.locator('#selected button.remove').click();
+       coverage++;
+     }
+     await page.locator('#alternative summary').click();
+   }
+   assert.equal(coverage,98,'full front/back location coverage');
+   for(const [v,side] of [['F','R'],['B','L']]){
+     await page.locator('[data-view='+v+']').click();
+     for(const [joint,name] of [['jElbow','肘'],['jWrist','腕'],['jKnee','膝'],['jAnkle','踝']]){
+       const key=[v,side,joint,'whole'].join(':');
+       const point=await svg.evaluate((el,k)=>{
+         const shape=el.querySelector('[data-zone="'+k+'"]'), b=shape.getBBox(), body=el.querySelector(':scope > path');
+         for(const y of [.5,.33,.66,.2,.8])for(const x of [.5,.33,.66,.2,.8]){
+           const point=new DOMPoint(b.x+b.width*x,b.y+b.height*y);
+           if(shape.isPointInFill(point)&&body.isPointInFill(point))return [point.x,point.y];
+         }
+         return null;
+       },key);
+       assert(point,'no touch target for '+key);
+       await tap(...point);
+       if(await page.locator('#candidates').isVisible())await page.locator('#candidates button').filter({hasText:name}).click();
+       assert.equal(await svg.locator('.selected-mark').getAttribute('data-mark'),key);
+       await page.locator('#selected button.remove').click();
+     }
+   }
+
  }
  await page.locator('[data-view=F]').click();
  const laneFixtures=[
