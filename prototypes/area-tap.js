@@ -1,0 +1,343 @@
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id), svg=$('map'), NS='http://www.w3.org/2000/svg';
+  const map=window.FEMALE_MAP, regions=new Map(window.detailedLocations.regions.map(r=>[r.id,r]));
+  const labels={
+    zh:{eyebrow:'互動預覽 · 不會儲存',title:'點選痠痛部位',area:'點選部位',draw:'手繪',F:'正面',B:'背面',tip:'點一下人體，即可選取整塊。',brush:'用手指畫出範圍；不會儲存。',outside:'這裡沒有可選部位。',pick:'這裡有重疊部位，請選一個。',picker:'選擇部位',alternate:'也可用部位清單',map:'人體示意',removed:'已取消',removeLabel:'移除',drawn:'已標出手繪範圍。',clear:'清除手繪',limit:'此圖只記錄感覺的位置，不辨識肌肉傷病，也不會讀取或儲存任何紀錄。',R:'右',L:'左',traps:'肩上方',adductors:'大腿內側',itBand:'大腿外側',inner:'胸內側（靠胸骨）',outer:'胸外側（靠手臂）'},
+    en:{eyebrow:'Interactive preview · nothing is saved',title:'Select a sore area',area:'Tap an area',draw:'Draw',F:'Front',B:'Back',tip:'Tap once to select an entire area.',brush:'Draw a range with one finger. Nothing is saved.',outside:'No selectable area here.',pick:'These areas overlap. Pick one.',picker:'Choose an area',alternate:'Choose from a list',map:'body diagram',removed:'Removed',removeLabel:'Remove',drawn:'Drawing marked.',clear:'Clear drawing',limit:'This diagram logs where you feel discomfort. It does not identify an injury, and no records are read or saved.',R:'Right ',L:'Left ',traps:'upper shoulder',adductors:'inner thigh',itBand:'outer thigh',inner:'inner chest (near sternum)',outer:'outer chest (near arm)'}
+  };
+  Object.assign(labels.zh,{tip:'點一下你覺得痠痛的位置。',alternate:'用清單選',more:'更多',area:'回到點選',draw:'手繪範圍',limit:'只標記感覺的位置，不辨識肌肉傷病。',inner:'胸內側',outer:'胸外側',directions:'人體方向',headArms:'肩頸與手臂',torso:'胸腹與背部',legs:'髖腿與腳',other:'其他部位',summary:n=>'已選 '+n+' 處'});
+  Object.assign(labels.en,{tip:'Tap where you feel sore.',alternate:'Choose from a list',more:'More',area:'Back to tapping',draw:'Draw an area',limit:'Marks where you feel sore, not a muscle injury.',inner:'inner chest',outer:'outer chest',directions:'Body view',headArms:'Neck, shoulders and arms',torso:'Chest, belly and back',legs:'Hips, legs and feet',other:'Other areas',summary:n=>n+' areas selected'});
+  const plain={
+    scm:['頸前側','front of neck'],deltoid:['肩外側','outer shoulder'],rearDelt:['肩後側','back of shoulder'],rotator:['肩胛外側','outer shoulder blade'],
+    biceps:['上臂前側','front of upper arm'],triceps:['上臂後側','back of upper arm'],forearmF:['前臂掌側','palm side of forearm'],forearmE:['前臂背側','back of forearm'],
+    abs:['腹部前側','front of belly'],obliques:['腹部外側','side of belly'],rhomboid:['肩胛骨內側','inner shoulder blade'],lats:['背外側','outer back'],erector:['脊椎旁','beside spine'],
+    hipFlexor:['髖前側','front of hip'],gluteMax:['臀部','buttock'],gluteMed:['髖外上側','upper outer hip'],quads:['大腿前側','front of thigh'],hamstrings:['大腿後側','back of thigh'],
+    shin:['小腿前側','shin'],calf:['小腿後側','calf'],achilles:['腳跟後方','back of heel']
+  };
+  const zones={
+    headArms:['scm','traps','deltoid','rearDelt','rotator','biceps','triceps','forearmF','forearmE'],
+    torso:['chest','abs','obliques','rhomboid','lats','erector'],
+    legs:['hipFlexor','gluteMax','gluteMed','quads','adductors','itBand','hamstrings','shin','calf','achilles']
+  };
+  let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
+  let zoomUpper=false;
+  const selected=new Map(), strokes={F:[],B:[]};
+  const laneLabels={zh:{outer:'外側',center:'中間',inner:'內側'},en:{outer:'outer',center:'middle',inner:'inner'}};
+  const limbIds=new Set(['biceps','forearmF','shin','triceps','forearmE','calf']);
+  const railHitIds=new Set([...limbIds,'itBand','adductors']);
+  // Authored tangents in screen-left coordinates, mirrored for screen-right.
+  // They describe surface landmarks, not anatomy, pain level or diagnosis.
+  const markDirection=Object.freeze({
+    scm:[.2,-1,12], traps:[3,-1.5,42], chest:[3,-1.2,16], deltoid:[.2,-1,25],
+    biceps:[.22,-1,26], forearmF:[.52,-1,26], abs:[1,0,23], obliques:[.12,-1,20],
+    hipFlexor:[1,.6,18], quads:[.12,1,30], adductors:[.12,1,30], itBand:[.08,1,30], shin:[.04,1,26],
+    rhomboid:[.12,1,22], lats:[.18,1,22], erector:[.08,1,20], rearDelt:[.2,-1,25], rotator:[.2,-1,16],
+    triceps:[.22,-1,26], forearmE:[.55,-1,26], gluteMax:[1,.6,21], gluteMed:[1,.65,21],
+    hamstrings:[.1,1,29], calf:[.07,1,26], achilles:[.04,1,13],
+    jNeck:[.18,1,14], jShoulder:[.2,-1,13], jElbow:[1,.4,12], jWrist:[1,.45,10], jHand:[.55,-1,9],
+    jHip:[1,.55,13], jKnee:[1,0,13], jAnkle:[1,.1,10], jFoot:[.55,-1,11],
+    jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
+  });
+  const t=k=>labels[lang][k];
+  const name=r=>t(r.side)+(t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id)+(r.lane?(lang==='zh'?' · ':' — ')+laneLabels[lang][r.lane]:'');
+  const selectionKey=r=>key(r)+(r.lane?':'+r.lane:'');
+  const pointAt=(x,y)=>new DOMPoint(x,y);
+  const key=r=>[r.view,r.side,r.id,r.zone||'whole'].join(':');
+  const say=message=>{$('status').textContent=message;};
+  function make(tag,at={}) {
+    const el=document.createElementNS(NS,tag);
+    for (const [k,v] of Object.entries(at)) el.setAttribute(k,v);
+    return el;
+  }
+  function node(tag,title,action) {
+    const item=document.createElement(tag);
+    item.textContent=title;
+    if(action){item.type='button';item.addEventListener('click',action);}
+    return item;
+  }
+  let expanded=false;
+  function repaintSelection(restoreFocus=false){
+    for(const {r,shape} of pathList) shape.setAttribute('aria-selected',String([...selected.values()].some(item=>key(item)===key(r))));
+    selectionLayer.replaceChildren(...[...selected.values()].filter(r=>r.view===view).map(r=>make('path',{
+      class:'selected-mark',d:r.mark,'data-mark':selectionKey(r)
+    })));
+    const root=$('selected'), items=[...selected.values()];
+    root.replaceChildren();
+    let list=root, disclosure;
+    if(items.length>1){
+      const details=node('details');details.open=expanded;
+      disclosure=node('summary',t('summary')(items.length));
+      list=node('div');list.className='row';
+      details.append(disclosure,list);root.append(details);
+      details.addEventListener('toggle',()=>{expanded=details.open;});
+    }else expanded=false;
+    for(const r of items){
+      const item=node('button',name(r)+(r.view!==view?' · '+t(r.view):'')+' ×',()=>{
+        selected.delete(selectionKey(r));say(t('removed')+'：'+name(r));repaintSelection(true);
+      });
+      item.className='remove';item.setAttribute('aria-label',t('removeLabel')+'：'+name(r));
+      list.append(item);
+    }
+    if(strokes[view].length && mode==='draw') root.append(node('button',t('clear'),()=>{strokes[view]=[];renderMap();say(t('brush'));$('back-to-tap').focus();}));
+    if(restoreFocus)(disclosure||root.querySelector('button')||$('views').querySelector('[aria-pressed="true"]')).focus();
+    $('tip').hidden=selected.size>0||mode==='draw'||!$('feedback').hidden;
+  }
+  function feedback(message=''){
+    const el=$('feedback');el.textContent=message;el.hidden=!message;
+    $('tip').hidden=selected.size>0||mode==='draw'||!!message;
+    if(message)say(message);
+  }
+  function toggle(r, restoreFocus=false) {
+    const id=selectionKey(r);
+    if(selected.has(id)){ selected.delete(id);say(t('removed')+'：'+name(r)); }
+    else { selected.set(id,r);say(name(r)); }
+    $('candidates').hidden=true;feedback();
+    repaintSelection(restoreFocus);
+  }
+  function syncMapZoom(){
+    const [x,y,w,h]=window.FREEHAND_ART.get(view).box;
+    const isUpper=zoomUpper&&mode==='area';
+    svg.setAttribute('viewBox',(isUpper?[x+w*.04,y+h*.11,w*.92,h*.50]:[x,y,w,h]).join(' '));
+    const button=$('map-zoom');
+    button.hidden=mode!=='area';
+    button.textContent=lang==='zh'?(isUpper?'顯示全身':'放大上半身'):(isUpper?'Full body':'Zoom upper body');
+  }
+  function renderMap(){
+    const art=window.FREEHAND_ART.get(view);
+    syncMapZoom();
+    svg.setAttribute('aria-label',t(view)+' '+t('map'));
+    svg.dataset.mode=mode;svg.replaceChildren();pathList=[];
+    const defs=make('defs'), bodyClip=make('clipPath',{id:'body-clip'});
+    bodyClip.append(make('path',{d:art.outline}));defs.append(bodyClip);svg.append(defs);
+    outline=make('path',{d:art.outline,fill:'#efc3a5',stroke:'#72594c','stroke-width':3});
+    svg.append(outline);
+    const areas=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});svg.append(areas);
+    // Surface-location shapes are broad landmarks, not individual muscle paths.
+    // Coordinates are authored in the unchanged front/back artwork. Mirroring
+    // respects the person's actual side (their right is screen-left only in front).
+    const horizontalCenter=view==='F'?320:1143;
+    function location(side,id,zone,points){
+      const onScreenLeft=view==='F'?side==='R':side==='L';
+      const path=points.map(([x,y],i)=>(i?'L':'M')+(onScreenLeft?x:2*horizontalCenter-x)+' '+y).join(' ')+'Z';
+      return {view,side,id,zone,path,surface:true};
+    }
+    const surface=['R','L'].flatMap(side=>view==='F' ? [
+      location(side,'traps',null,[[150,265],[284,249],[292,316],[226,342],[151,359]]),
+      location(side,'chest','outer',[[209,350],[270,338],[270,440],[202,434]]),
+      location(side,'chest','inner',[[270,338],[320,336],[320,438],[270,440]]),
+      location(side,'itBand',null,[[155,726],[248,726],[264,969],[171,969]]),
+      location(side,'adductors',null,[[248,726],[320,726],[315,969],[264,969]]),
+      location(side,'forearmF',null,[[115,516],[178,516],[158,570],[121,643],[65,643],[99,557]]),
+      location(side,'shin',null,[[210,1065],[320,1065],[320,1305],[233,1305]])
+    ] : [
+      location(side,'traps',null,[[979,269],[1113,246],[1124,316],[1051,360],[975,370]]),
+      location(side,'itBand',null,[[929,740],[1066,740],[1086,966],[981,966]]),
+      location(side,'adductors',null,[[1066,740],[1143,740],[1138,966],[1086,966]]),
+      // Keep rear-arm and rear-leg rails on continuous surface lanes, not
+      // disconnected interior detail paths. Elbow/wrist/knee/ankle remain separate.
+      location(side,'triceps',null,[[978,392],[1040,392],[1040,426],[1037,464],[962,464],[965,420]]),
+      location(side,'forearmE',null,[[946,507],[1015,507],[1011,541],[974,603],[948,626],[889,626],[906,581],[929,533]]),
+      location(side,'calf',null,[[1048,1051],[1123,1051],[1136,1140],[1128,1265],[1125,1300],[1073,1300],[1042,1160]])
+    ]);
+    // Keep the detailed locations available through the optional list. The
+    // new broad areas take precedence on the figure and never ask a user to
+    // distinguish anatomy just to select a place near a surface landmark.
+    const replaced=new Set(['traps','chest','adductors','itBand',...(view==='F'?['forearmF','shin']:['triceps','forearmE','calf'])]);
+    const detailOnly=new Set(['quads','hamstrings']);
+    const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id))
+      .map(r=>({...r,detailOnly:detailOnly.has(r.id)}));
+    for(const r of [...regionShapes,...surface]){
+      const shape=make('path',{d:r.path,class:'selection','data-zone':key(r),'data-surface':String(!!r.surface)});
+      areas.append(shape);pathList.push({r,shape});
+    }
+    const decoration=make('g',{class:'on-body'});
+    decoration.innerHTML=art.decoration;
+    svg.append(decoration);
+    selectionLayer=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});
+    drawingLayer=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});
+    svg.append(selectionLayer,drawingLayer);
+    repaintStrokes();repaintSelection();
+    const opts=new Map();
+    for(const {r} of pathList){
+      const group=Object.keys(zones).find(g=>zones[g].includes(r.id))||'other';
+      if(!opts.has(group)){const opt=node('optgroup');opt.label=t(group);opts.set(group,opt);}
+      opts.get(group).append(new Option(name(r),key(r)));
+    }
+    $('picker').replaceChildren(new Option(t('picker'),''), ...['headArms','torso','legs','other'].map(g=>opts.get(g)).filter(Boolean));
+    $('candidates').hidden=true;
+  }
+  function repaintStrokes(){
+    const lines=[...strokes[view], ...(gesture?.points ? [gesture.points]:[])];
+    drawingLayer.replaceChildren(...lines.map(points=>make('path',{
+      d:points.length===1?`M ${points[0].x} ${points[0].y} l .1 0`:points.map((p,i)=>`${i?'L':'M'} ${p.x} ${p.y}`).join(' '),
+      class:'draw-stroke'
+    })));
+  }
+  function selectionAt({r,shape},p){
+    const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
+    const box=shape.getBBox();
+    let at=p;
+    if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
+    if(!at)for(const yy of [.50,.35,.65,.2,.8]){
+      for(const xx of [.50,.35,.65,.2,.8]){
+        const x=box.x+box.width*xx,y=box.y+box.height*yy;
+        if(inside(x,y)){at=pointAt(x,y);break;}
+      }
+      if(at)break;
+    }
+    if(!at)return null;
+    const sideLeft=r.view==='F'?r.side==='R':r.side==='L';
+    const thighRail=r.id==='itBand'?'outer':r.id==='adductors'?'inner':null;
+    const lane=p&&limbIds.has(r.id)&&(window.areaTapLineLane.trace({
+      x:p.x,y:p.y,outerOnLeft:sideLeft,inside,height:box.height
+    })||window.areaTapLineLane.mark({
+      x:p.x,y:p.y,outerOnLeft:sideLeft,inside,length:Math.min(58,box.height*.54)
+    }));
+    const path=samples=>samples.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
+    if(thighRail){
+      const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:thighRail});
+      if(rail)return {...r,mark:path(rail.samples)};
+    }
+    if(lane?.samples?.length>2)return {...r,lane:lane.side,mark:path(lane.samples)};
+    const profile=markDirection[r.id];
+    if(!profile)return null;
+    const [vx,vy,limit]=profile, norm=Math.hypot(vx,vy);
+    const ux=vx*(sideLeft?1:-1)/norm, uy=vy/norm;
+    const atLane=lane?.samples?.[0];
+    const x=atLane? atLane[0]+.1 : at.x, y=atLane?atLane[1]:at.y;
+    const half=r.zone==='inner'?Math.min(11,limit):limit;
+    const sample=d=>[x+ux*d,y+uy*d];
+    for(const distance of [half,half*.75,half*.50,half*.33,3]){
+      const samples=Array.from({length:13},(_,i)=>sample((i-6)*distance/6));
+      if(samples.every(xy=>inside(...xy)))return {...r,...(lane?{lane:lane.side}:{}),mark:path([samples[0],samples.at(-1)])};
+    }
+    // Near the boundary a short one-sided stroke can keep the authored tangent.
+    // Never substitute a generic horizontal/vertical dash.
+    for(const direction of [1,-1]){
+      const samples=Array.from({length:7},(_,i)=>sample(i*direction));
+      if(samples.every(xy=>inside(...xy)))return {...r,...(lane?{lane:lane.side}:{}),mark:path([samples[0],samples.at(-1)])};
+    }
+    return null;
+  }
+  function selectHit(hit,p,restoreFocus=false){
+    const candidate=selectionAt(hit,p);
+    if(candidate)toggle(candidate,restoreFocus);else feedback(t('outside'));
+  }
+  function point(event){
+    const m=svg.getScreenCTM();if(!m)return null;
+    return new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse());
+  }
+  svg.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary||event.button!==0)return;
+    const p=point(event);
+    if(mode==='draw'){
+      if(!p||!outline.isPointInFill(p))return;
+      gesture={id:event.pointerId,points:[p]};
+      svg.setPointerCapture(event.pointerId);repaintStrokes();
+    }else gesture={id:event.pointerId,x:event.clientX,y:event.clientY};
+  });
+  svg.addEventListener('pointermove',event=>{
+    if(gesture?.id!==event.pointerId||!gesture.points)return;
+    const p=point(event);
+    if(p){gesture.points.push(p);repaintStrokes();}
+  });
+  svg.addEventListener('pointercancel',()=>{gesture=null;repaintStrokes();});
+  svg.addEventListener('pointerup',event=>{
+    if(gesture?.id!==event.pointerId)return;
+    const previous=gesture;gesture=null;
+    if(previous.points){strokes[view].push(previous.points);repaintStrokes();repaintSelection();say(t('drawn'));return;}
+    if(Math.hypot(event.clientX-previous.x,event.clientY-previous.y)>10)return;
+    const p=point(event);if(!p)return;
+    const candidates=$('candidates');candidates.hidden=true;
+    const hits=outline.isPointInFill(p)?pathList.filter(({r,shape})=>!r.detailOnly&&shape.isPointInFill(p)):[];
+    const surfaceHit=hits.find(({r})=>r.surface);
+    const directLimb=hits.find(({r})=>railHitIds.has(r.id));
+    // Surface labels remain direct, except at the forearm joint transitions.
+    // Those overlaps need a choice before either the wrist/elbow or forearm is marked.
+    const armSurface=surfaceHit&&['forearmF','forearmE'].includes(surfaceHit.r.id);
+    const sharedJoints=armSurface?hits.filter(({r})=>r.id==='jWrist'||r.id==='jElbow'):[];
+    const direct=surfaceHit?[surfaceHit,...sharedJoints]:hits;
+    const matrix=svg.getScreenCTM(), near=[];
+    const unit=matrix?1/Math.hypot(matrix.a,matrix.b):0;
+    const isForearm=({r})=>r.id==='forearmF'||r.id==='forearmE';
+    const isArmJoint=({r})=>r.id==='jWrist'||r.id==='jElbow';
+    if(matrix&&direct.length===1&&(isForearm(direct[0])||isArmJoint(direct[0]))){
+      const hit=direct[0], other=isForearm(hit)?isArmJoint:isForearm;
+      const counterparts=pathList.filter(candidate=>other(candidate)&&candidate.r.side===hit.r.side);
+      const m=matrix.inverse();
+      // WebKit may round the reported touch coordinates to integer CSS pixels.
+      // Keep both choices only when a nearby point truly belongs to both shapes.
+      const d=Math.SQRT1_2;
+      const directions=[[0,-1],[0,1],[-1,0],[1,0],[-d,-d],[d,-d],[-d,d],[d,d]];
+      for(const candidate of counterparts){
+        for(const [dx,dy] of directions){
+          const pt=pointAt(p.x+dx*m.a+dy*m.c,p.y+dx*m.b+dy*m.d);
+          if(outline.isPointInFill(pt)&&hit.shape.isPointInFill(pt)&&candidate.shape.isPointInFill(pt)){
+            near.push({hit:candidate,pt});break;
+          }
+        }
+      }
+    }
+    if(!near.length&&directLimb&&direct.length===1&&direct[0]===directLimb&&unit&&[-4,4].every(dx=>{
+      const point=pointAt(p.x+dx*unit,p.y);
+      return directLimb.shape.isPointInFill(point)&&outline.isPointInFill(point);
+    })){selectHit(directLimb,p);return;}
+    if(unit){
+      const eligible=pathList.filter(({r,shape})=>{
+        const box=shape.getBBox();
+        return railHitIds.has(r.id)&&!direct.some(a=>key(a.r)===key(r))&&!near.some(a=>key(a.hit.r)===key(r))&&p.y>=box.y&&p.y<=box.y+box.height;
+      });
+      for(const direction of [-1,1]){
+        for(let distance=1;distance<=4;distance++){
+          const pt=pointAt(p.x+direction*distance*unit,p.y);
+          const matches=eligible.filter(({shape})=>outline.isPointInFill(pt)&&shape.isPointInFill(pt));
+          if(!matches.length)continue;
+          for(const hit of matches)if(!near.some(e=>key(e.hit.r)===key(hit.r)))near.push({hit,pt});
+          break;
+        }
+      }
+    }
+    if(near.length===1&&!direct.length){selectHit(near[0].hit,near[0].pt);return;}
+    if(!near.length&&direct.length===1){selectHit(direct[0],p);return;}
+    const options=[...direct.map(hit=>({hit,pt:p})),...near];
+    if(options.length){
+      candidates.replaceChildren(...options.map(({hit,pt})=>{
+        const possible=selectionAt(hit,pt);
+        return node('button',name(possible||hit.r),()=>selectHit(hit,pt,true));
+      }));
+      candidates.hidden=false;feedback(t('pick'));
+    }else feedback(t('outside'));
+  });
+  $('picker').addEventListener('change',event=>{
+    if(mode!=='area')return;
+    const match=pathList.find(({r})=>key(r)===event.target.value);
+    if(match){selectHit(match,null);event.target.value='';}
+  });
+  function sync(){
+    document.documentElement.lang=lang==='zh'?'zh-Hant':'en';
+    for(const id of ['eyebrow','title','limit'])$(id).textContent=t(id);
+    $('language').textContent=lang==='zh'?'EN':'中文';
+    $('alternative').querySelector('summary').textContent=t('alternate');
+    $('alternative').hidden=mode!=='area';$('picker-label').textContent=t('picker');
+    $('more').hidden=mode==='draw';$('more').querySelector('summary').textContent=t('more');
+    $('back-to-tap').hidden=mode!=='draw';$('views').setAttribute('aria-label',t('directions'));$('tip').textContent=t('tip');
+    for(const b of document.querySelectorAll('button[data-mode],button[data-view]')){
+      const value=b.dataset.mode||b.dataset.view;
+      b.textContent=t(value);b.setAttribute('aria-pressed',String(value===(b.dataset.mode?mode:view)));
+    }
+    feedback(mode==='draw'?t('brush'):'');renderMap();if(mode==='area')say('');
+  }
+  for(const b of document.querySelectorAll('button[data-mode],button[data-view]')) b.addEventListener('click',()=>{
+    if(b.dataset.mode){mode=b.dataset.mode;$('more').open=false;$('alternative').open=false;}else view=b.dataset.view;
+    gesture=null;sync();
+    if(b.dataset.mode)(mode==='draw'?$('back-to-tap'):$('views').querySelector('[aria-pressed="true"]')).focus();
+  });
+  $('map-zoom').addEventListener('click',()=>{
+    zoomUpper=!zoomUpper;
+    gesture=null;$('candidates').hidden=true;feedback();
+    syncMapZoom();
+  });
+  $('language').addEventListener('click',()=>{lang=lang==='zh'?'en':'zh';sync();});
+  sync();
+})();

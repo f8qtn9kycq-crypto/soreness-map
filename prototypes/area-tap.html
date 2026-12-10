@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>點選痠痛部位｜Demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f1;color:#183b33;font:16px/1.45 system-ui,sans-serif}main{max-width:36rem;margin:auto;padding:max(10px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom))}h1{font-size:1.45rem;margin:.2rem 0}p{margin:.35rem 0}.muted{color:#475951;font-size:.875rem}.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.between{justify-content:space-between}.group{display:flex;gap:6px;flex-wrap:wrap}button,select{font:inherit;min-height:44px;cursor:pointer}button{border:1px solid #bdccc0;border-radius:9px;padding:3px 10px;background:#fff;color:inherit;font-weight:600}button[aria-pressed=true]{border-color:#20564a;background:#20564a;color:#fff}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #315fbc;outline-offset:2px}.map{position:relative;display:block;width:100%;height:clamp(260px,61dvh,490px);margin:6px 0;background:#fffcf4;border-radius:16px;touch-action:pan-y;cursor:pointer}.map[data-mode=draw]{touch-action:none;cursor:crosshair}.hair{fill:#574237}.hairline{stroke:#543d37;fill:none;stroke-width:2}.selection{fill:transparent;stroke:none;vector-effect:non-scaling-stroke}.selected-mark{fill:none;stroke:#d68286;stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.draw-stroke{fill:none;stroke:#a74459;stroke-width:22;stroke-linecap:round;stroke-linejoin:round;opacity:.78}.selected{min-height:1.4rem}.on-body{pointer-events:none}details{margin-top:5px}summary{display:list-item;min-height:44px;cursor:pointer;padding:9px 0}select{width:100%;padding:4px}[hidden]{display:none !important}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.views{display:flex;justify-content:center;gap:6px;margin-top:4px}.views button{min-width:76px}
+.tools{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:flex-start}.tools details{margin:0;flex:1;min-width:105px}.tools details[open]{min-width:100%}.tools summary{color:#36584f;font-size:.9rem}.tools label{display:block}
+#selected:empty{display:none}#selected{margin:4px 0}#selected details{width:100%;margin:0}#selected .row{padding-bottom:5px}.remove{background:#edf3ed}
+#feedback:not([hidden]),#candidates:not([hidden]){margin:4px 0}#back-to-tap:not([hidden]){margin:4px 0}
+#tip{margin:2px 0;color:#475951;font-size:.875rem}
+#limit{margin:4px 0;font-size:.8rem}
+</style></head><body><main>
+<header class="row between"><div><p id="eyebrow" class="muted">互動預覽 · 不會儲存</p><h1 id="title">點選痠痛部位</h1></div><button type="button" id="language">EN</button></header>
+<div class="views" id="views" role="group" aria-label="人體方向"><button type="button" data-view="F" aria-pressed="true">正面</button><button type="button" data-view="B" aria-pressed="false">背面</button><button id="map-zoom" type="button" aria-controls="map">放大上半身</button></div>
+<svg xmlns="http://www.w3.org/2000/svg" id="map" class="map" data-mode="area" role="img" aria-label="正面人體示意"></svg>
+<p id="status" class="sr-only" role="status"></p>
+<p id="tip">點一下你覺得痠痛的位置。</p>
+<p id="feedback" class="muted" hidden></p>
+<div id="candidates" class="row" hidden></div>
+<div id="selected" class="row selected"></div>
+<button type="button" id="back-to-tap" data-mode="area" hidden>回到點選</button>
+<div class="tools">
+<details id="alternative"><summary>用清單選</summary><label><span id="picker-label" class="sr-only">選擇部位</span><select id="picker"></select></label></details>
+<details id="more"><summary>更多</summary><button type="button" data-mode="draw">手繪範圍</button><p id="limit" class="muted">只標記感覺的位置，不辨識肌肉傷病。</p></details>
+</div>
+</main><script src="../assets/female-map.js"></script><script src="../assets/freehand-art.js"></script><script src="detailed-locations.js"></script><script src="area-tap-line-lanes.js"></script><script src="area-tap.js"></script></body></html>

@@ -44,3 +44,4 @@ jobs:
           node scripts/projection-boundary-qa.cjs
           APP_URL=http://127.0.0.1:8770/ node scripts/build-freehand-summary-geometry.cjs --check
           node scripts/trend-overview-qa.cjs
+          PROTOTYPE_URL=http://127.0.0.1:8770/prototypes/area-tap.html node scripts/area-tap-position-browser-qa.cjs
