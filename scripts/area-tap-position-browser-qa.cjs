@@ -175,6 +175,24 @@ const evidence=[];
      await page.locator('#selected button.remove').click();
    }
    await verifyContourCoverage(page,svg);
+   await page.locator("[data-view=F]").click();
+   const zoom=page.locator('#map-zoom'), fullBox=await svg.getAttribute('viewBox');
+   await tap(267,1152);
+   const shin=svg.locator('[data-mark="F:R:shin:whole:center"]');
+   const shinPath=await shin.getAttribute('d');
+   await zoom.focus(); await page.keyboard.press('Enter');
+   assert.notEqual(await svg.getAttribute('viewBox'),fullBox);
+   assert.equal(await zoom.textContent(),'顯示全身');
+   await tap(293,386);
+   assert.equal(await svg.locator('[data-mark="F:R:chest:inner"]').count(),1);
+   await page.locator('[data-view=B]').click();
+   assert.equal(await zoom.textContent(),'顯示全身');
+   await page.locator('[data-view=F]').click(); await zoom.click();
+   assert.equal(await svg.getAttribute('viewBox'),fullBox);
+   assert.equal(await shin.getAttribute('d'),shinPath);
+   await tap(267,1152); await tap(293,386);
+   assert.equal(await svg.locator('.selected-mark').count(),0);
+
  }
  await page.locator('[data-view=F]').click();
  const laneFixtures=[

@@ -21,6 +21,7 @@
     legs:['hipFlexor','gluteMax','gluteMed','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
+  let zoomUpper=false;
   const selected=new Map(), strokes={F:[],B:[]};
   const laneLabels={zh:{outer:'外側',center:'中間',inner:'內側'},en:{outer:'outer',center:'middle',inner:'inner'}};
   const limbIds=new Set(['biceps','forearmF','shin','triceps','forearmE','calf']);
@@ -94,9 +95,17 @@
     $('candidates').hidden=true;feedback();
     repaintSelection(restoreFocus);
   }
+  function syncMapZoom(){
+    const [x,y,w,h]=window.FREEHAND_ART.get(view).box;
+    const isUpper=zoomUpper&&mode==='area';
+    svg.setAttribute('viewBox',(isUpper?[x+w*.04,y+h*.11,w*.92,h*.50]:[x,y,w,h]).join(' '));
+    const button=$('map-zoom');
+    button.hidden=mode!=='area';
+    button.textContent=lang==='zh'?(isUpper?'顯示全身':'放大上半身'):(isUpper?'Full body':'Zoom upper body');
+  }
   function renderMap(){
     const art=window.FREEHAND_ART.get(view);
-    svg.setAttribute('viewBox',art.box.join(' '));
+    syncMapZoom();
     svg.setAttribute('aria-label',t(view)+' '+t('map'));
     svg.dataset.mode=mode;svg.replaceChildren();pathList=[];
     const defs=make('defs'), bodyClip=make('clipPath',{id:'body-clip'});
@@ -323,6 +332,11 @@
     if(b.dataset.mode){mode=b.dataset.mode;$('more').open=false;$('alternative').open=false;}else view=b.dataset.view;
     gesture=null;sync();
     if(b.dataset.mode)(mode==='draw'?$('back-to-tap'):$('views').querySelector('[aria-pressed="true"]')).focus();
+  });
+  $('map-zoom').addEventListener('click',()=>{
+    zoomUpper=!zoomUpper;
+    gesture=null;$('candidates').hidden=true;feedback();
+    syncMapZoom();
   });
   $('language').addEventListener('click',()=>{lang=lang==='zh'?'en':'zh';sync();});
   sync();
