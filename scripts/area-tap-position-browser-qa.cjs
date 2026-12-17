@@ -72,7 +72,7 @@ const evidence=[];
 (async()=>{
  for(const engine of [chromium,webkit]){
  const b=await engine.launch();
- try{for(const [width,height] of [[320,640],[390,664],[390,844]]){
+ try{for(const [width,height] of [[320,640],[375,664],[390,664],[390,844]]){
  const page=await b.newPage({viewport:{width,height},hasTouch:true});
  await page.goto(site);
  const svg=page.locator('#map');
@@ -110,6 +110,40 @@ const evidence=[];
    await tap(x,y);
    assert.equal(await shape.getAttribute('aria-selected'),'false');assert.equal(await svg.locator('.selected-mark').count(),0);
   }
+ }
+ // Whole-region thigh taps use three distinct zones on the figure itself.
+ const thighTargets={
+   F:{x:[217,248,283],y:817,center:320,screenLeft:'R',middle:'quads'},
+   B:{x:[1039,1068,1100],y:827,center:1143,screenLeft:'L',middle:'hamstrings'},
+ };
+ for(const [v,t] of Object.entries(thighTargets)){
+   await page.locator('[data-view='+v+']').click();
+   for(const side of ['R','L']){
+     for(const [index,id] of ['itBand',t.middle,'adductors'].entries()){
+       const key=[v,side,id,'whole'].join(':');
+       const shape=svg.locator('[data-zone="'+key+'"]');
+       let stablePath;
+       for(const [dx,dy] of [[0,0],[-5,-23],[5,23]]){
+         const x=t.x[index]+dx;
+         await tap(side===t.screenLeft?x:2*t.center-x,t.y+dy);
+         assert(!(await page.locator('#candidates').isVisible()),'one tap required: '+key);
+         const mark=svg.locator('.selected-mark');
+         assert.equal(await mark.count(),1,'one mark: '+key);
+         assert.equal(await mark.getAttribute('data-mark'),key);
+         const d=await mark.getAttribute('d');
+         if(stablePath)assert.equal(d,stablePath,'an area has one stable stroke: '+key);
+         stablePath=d;
+         assert(await mark.evaluate((el,key)=>{
+           const svg=el.ownerSVGElement,body=svg.querySelector(':scope > path'),hit=svg.querySelector('[data-zone="'+key+'"]');
+           const length=el.getTotalLength();
+           return length>=hit.getBBox().height*.5&&Array.from({length:33},(_,i)=>el.getPointAtLength(i*length/32)).every(p=>body.isPointInFill(p)&&hit.isPointInFill(p));
+         },key),'full-length mark fits body and area: '+key);
+         assert.equal(await shape.getAttribute('aria-selected'),'true');
+         await tap(side===t.screenLeft?t.x[index]:2*t.center-t.x[index],t.y);
+         assert.equal(await mark.count(),0,'another tap in the same area toggles it off');
+       }
+     }
+   }
  }
  // Exhaustive list selection checks every available location, including small joints
  // that can also legitimately produce disambiguation when tapped on the figure.
@@ -228,7 +262,7 @@ const evidence=[];
  await page.locator('#alternative summary').focus();await page.keyboard.press('Enter');
  assert(await page.locator('#picker').isVisible());
  await page.locator('#picker').selectOption('F:R:quads:whole');
- assert.equal(await page.locator('#status').textContent(),'Right front of thigh');
+ assert.equal(await page.locator('#status').textContent(),'Right middle thigh (front)');
  await page.locator('#alternative summary').click();
  await page.locator('#more summary').click();await page.getByRole('button',{name:'Draw an area'}).click();
  const p=await at(287,420); await page.mouse.move(p.x,p.y);await page.mouse.down();await page.mouse.move(p.x+10,p.y+12);await page.mouse.up();
@@ -236,7 +270,7 @@ const evidence=[];
  await page.getByRole('button',{name:'Back to tapping'}).click();
  assert.equal(await svg.getAttribute('data-mode'),'area');
  assert.equal(await storage(),store);
- console.log(engine.name(),width,height,'PASS','16 fixed locations, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
+ console.log(engine.name(),width,height,'PASS','16 fixed locations, 36 direct thigh taps, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
  await page.close();
  }}finally{await b.close();}
  }

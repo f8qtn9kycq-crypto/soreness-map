@@ -12,7 +12,7 @@
     scm:['頸前側','front of neck'],deltoid:['肩外側','outer shoulder'],rearDelt:['肩後側','back of shoulder'],rotator:['肩胛外側','outer shoulder blade'],
     biceps:['上臂前側','front of upper arm'],triceps:['上臂後側','back of upper arm'],forearmF:['前臂掌側','palm side of forearm'],forearmE:['前臂背側','back of forearm'],
     abs:['腹部前側','front of belly'],obliques:['腹部外側','side of belly'],rhomboid:['肩胛骨內側','inner shoulder blade'],lats:['背外側','outer back'],erector:['脊椎旁','beside spine'],
-    hipFlexor:['髖前側','front of hip'],gluteMax:['臀部','buttock'],gluteMed:['髖外上側','upper outer hip'],quads:['大腿前側','front of thigh'],hamstrings:['大腿後側','back of thigh'],
+    hipFlexor:['髖前側','front of hip'],gluteMax:['臀部','buttock'],gluteMed:['髖外上側','upper outer hip'],quads:['大腿中間（前側）','middle thigh (front)'],hamstrings:['大腿中間（後側）','middle thigh (back)'],
     shin:['小腿前側','shin'],calf:['小腿後側','calf'],achilles:['腳跟後方','back of heel']
   };
   const zones={
@@ -25,7 +25,7 @@
   const selected=new Map(), strokes={F:[],B:[]};
   const laneLabels={zh:{outer:'外側',center:'中間',inner:'內側'},en:{outer:'outer',center:'middle',inner:'inner'}};
   const limbIds=new Set(['biceps','forearmF','shin','triceps','forearmE','calf']);
-  const railHitIds=new Set([...limbIds,'itBand','adductors']);
+  const railHitIds=new Set(limbIds);
   // Authored tangents in screen-left coordinates, mirrored for screen-right.
   // They describe surface landmarks, not anatomy, pain level or diagnosis.
   const markDirection=Object.freeze({
@@ -122,31 +122,37 @@
       const path=points.map(([x,y],i)=>(i?'L':'M')+(onScreenLeft?x:2*horizontalCenter-x)+' '+y).join(' ')+'Z';
       return {view,side,id,zone,path,surface:true};
     }
-    const surface=['R','L'].flatMap(side=>view==='F' ? [
+    // Three adjacent surface bands share the same edges. They use the
+    // original thigh envelope, not the hip or knee hit regions.
+    function thighLocations(side) {
+      const [top,bottom,upper,lower]=view==='F'
+        ? [726,969,[155,230,255,320],[171,250,279,315]]
+        : [740,966,[929,1044,1078,1143],[981,1064,1098,1138]];
+      const ids=['itBand',view==='F'?'quads':'hamstrings','adductors'];
+      return ids.map((id,i)=>({
+        ...location(side,id,null,[[upper[i],top],[upper[i+1],top],[lower[i+1],bottom],[lower[i],bottom]]),
+        thighSurface:true
+      }));
+    }
+    const surface=['R','L'].flatMap(side=>[...thighLocations(side),...(view==='F' ? [
       location(side,'traps',null,[[150,265],[284,249],[292,316],[226,342],[151,359]]),
       location(side,'chest','outer',[[209,350],[270,338],[270,440],[202,434]]),
       location(side,'chest','inner',[[270,338],[320,336],[320,438],[270,440]]),
-      location(side,'itBand',null,[[155,726],[248,726],[264,969],[171,969]]),
-      location(side,'adductors',null,[[248,726],[320,726],[315,969],[264,969]]),
       location(side,'forearmF',null,[[115,516],[178,516],[158,570],[121,643],[65,643],[99,557]]),
       location(side,'shin',null,[[210,1065],[320,1065],[320,1305],[233,1305]])
     ] : [
       location(side,'traps',null,[[979,269],[1113,246],[1124,316],[1051,360],[975,370]]),
-      location(side,'itBand',null,[[929,740],[1066,740],[1086,966],[981,966]]),
-      location(side,'adductors',null,[[1066,740],[1143,740],[1138,966],[1086,966]]),
       // Keep rear-arm and rear-leg rails on continuous surface lanes, not
       // disconnected interior detail paths. Elbow/wrist/knee/ankle remain separate.
       location(side,'triceps',null,[[978,392],[1040,392],[1040,426],[1037,464],[962,464],[965,420]]),
       location(side,'forearmE',null,[[946,507],[1015,507],[1011,541],[974,603],[948,626],[889,626],[906,581],[929,533]]),
       location(side,'calf',null,[[1048,1051],[1123,1051],[1136,1140],[1128,1265],[1125,1300],[1073,1300],[1042,1160]])
-    ]);
+    ])]);
     // Keep the detailed locations available through the optional list. The
     // new broad areas take precedence on the figure and never ask a user to
     // distinguish anatomy just to select a place near a surface landmark.
-    const replaced=new Set(['traps','chest','adductors','itBand',...(view==='F'?['forearmF','shin']:['triceps','forearmE','calf'])]);
-    const detailOnly=new Set(['quads','hamstrings']);
-    const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id))
-      .map(r=>({...r,detailOnly:detailOnly.has(r.id)}));
+    const replaced=new Set(['traps','chest','adductors','itBand','quads','hamstrings',...(view==='F'?['forearmF','shin']:['triceps','forearmE','calf'])]);
+    const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id));
     for(const r of [...regionShapes,...surface]){
       const shape=make('path',{d:r.path,class:'selection','data-zone':key(r),'data-surface':String(!!r.surface)});
       areas.append(shape);pathList.push({r,shape});
@@ -177,7 +183,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=p;
+    let at=r.thighSurface?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -188,16 +194,15 @@
     }
     if(!at)return null;
     const sideLeft=r.view==='F'?r.side==='R':r.side==='L';
-    const thighRail=r.id==='itBand'?'outer':r.id==='adductors'?'inner':null;
     const lane=p&&limbIds.has(r.id)&&(window.areaTapLineLane.trace({
       x:p.x,y:p.y,outerOnLeft:sideLeft,inside,height:box.height
     })||window.areaTapLineLane.mark({
       x:p.x,y:p.y,outerOnLeft:sideLeft,inside,length:Math.min(58,box.height*.54)
     }));
     const path=samples=>samples.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
-    if(thighRail){
-      const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:thighRail});
-      if(rail)return {...r,mark:path(rail.samples)};
+    if(r.thighSurface){
+      const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:'center'});
+      return rail?{...r,mark:path(rail.samples)}:null;
     }
     if(lane?.samples?.length>2)return {...r,lane:lane.side,mark:path(lane.samples)};
     const profile=markDirection[r.id];
@@ -250,14 +255,17 @@
     if(Math.hypot(event.clientX-previous.x,event.clientY-previous.y)>10)return;
     const p=point(event);if(!p)return;
     const candidates=$('candidates');candidates.hidden=true;
-    const hits=outline.isPointInFill(p)?pathList.filter(({r,shape})=>!r.detailOnly&&shape.isPointInFill(p)):[];
+    const hits=outline.isPointInFill(p)?pathList.filter(({shape})=>shape.isPointInFill(p)):[];
+    const thighs=hits.filter(({r})=>r.thighSurface);
+    const thighJoints=thighs.length?hits.filter(({r})=>r.id==='jHip'||r.id==='jKnee'):[];
+    if(thighs.length===1&&!thighJoints.length){selectHit(thighs[0],p);return;}
     const surfaceHit=hits.find(({r})=>r.surface);
     const directLimb=hits.find(({r})=>railHitIds.has(r.id));
     // Surface labels remain direct, except at the forearm joint transitions.
     // Those overlaps need a choice before either the wrist/elbow or forearm is marked.
     const armSurface=surfaceHit&&['forearmF','forearmE'].includes(surfaceHit.r.id);
     const sharedJoints=armSurface?hits.filter(({r})=>r.id==='jWrist'||r.id==='jElbow'):[];
-    const direct=surfaceHit?[surfaceHit,...sharedJoints]:hits;
+    const direct=thighs.length?[...thighs,...thighJoints]:surfaceHit?[surfaceHit,...sharedJoints]:hits;
     const matrix=svg.getScreenCTM(), near=[];
     const unit=matrix?1/Math.hypot(matrix.a,matrix.b):0;
     const isForearm=({r})=>r.id==='forearmF'||r.id==='forearmE';

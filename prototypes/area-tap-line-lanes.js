@@ -44,7 +44,7 @@ function trace({x,y,outerOnLeft,inside,height,preferSide}) {
   const origin=crossSection(y,x,inside,110);
   if(!origin)return null;
   const where=(x-origin.lo)/(origin.hi-origin.lo);
-  const lane=preferSide==='outer'?(outerOnLeft?0:2):preferSide==='inner'?(outerOnLeft?2:0):where<1/3?0:where>2/3?2:1;
+  const lane=preferSide==='center'?1:preferSide==='outer'?(outerOnLeft?0:2):preferSide==='inner'?(outerOnLeft?2:0):where<1/3?0:where>2/3?2:1;
   const side=lane===1?'center':(lane===0)===outerOnLeft?'outer':'inner';
   const rail=s=>s.lo+(s.hi-s.lo)*[.14,.50,.86][lane];
   const start=[rail(origin),y], points=[start], step=3;
