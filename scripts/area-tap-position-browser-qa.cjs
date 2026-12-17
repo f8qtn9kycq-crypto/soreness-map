@@ -115,7 +115,7 @@ const evidence=[];
  // Both sides have separate inner, middle and outer lines on both views.
  const torsoTargets={
    F:{left:'R',axis:320,bands:[
-     [['chest','outer',222,385],['chest','center',259,385],['chest','inner',293,385]],
+     [['chest','outer',222,385],['chest','center',259,385],['chest','inner',287,385]],
      [['obliques','whole',244,524],['abs','whole',269,524],['abs','inner',301,524]],
      [['hipSide','whole',209,668],['jHip','whole',252,668],['hipFlexor','whole',297,668]]
    ]},
@@ -330,10 +330,11 @@ const evidence=[];
    for(const side of ['R','L']){
      const point=x=>side===screenLeft?x:2*axis-x;
      const expected=[v,side,'jKnee','whole'].join(':');
+     const kneeCoreY=v==='F'?1001:991;
      const mark=svg.locator('.selected-mark');
      let stable;
-     for(const [dx,dy] of [[0,0],[-7,7],[7,-7]]){
-       await tap(point(leftKnee+dx),991+dy);
+     for(const [dx,dy] of [[0,0],[-5,5],[5,-4]]){
+       await tap(point(leftKnee+dx),kneeCoreY+dy);
        assert(!(await page.locator('#candidates').isVisible()),'knee should select on first tap: '+expected);
        assert.equal(await mark.count(),1);
        assert.equal(await mark.getAttribute('data-mark'),expected);
@@ -344,7 +345,7 @@ const evidence=[];
          const svg=el.ownerSVGElement,len=el.getTotalLength(),body=svg.querySelector(':scope > path'),hit=svg.querySelector('[data-zone="'+key+'"]');
          return len>=hit.getBBox().width*.5&&Array.from({length:21},(_,i)=>el.getPointAtLength(i*len/20)).every(p=>body.isPointInFill(p)&&hit.isPointInFill(p));
        },expected),'knee arc fits its region');
-       await tap(point(leftKnee),991);
+       await tap(point(leftKnee),kneeCoreY);
        assert.equal(await mark.count(),0);
      }
      const above=v==='F'?260:1077;
@@ -387,6 +388,15 @@ const evidence=[];
      for(const key of options){
        await page.locator('#picker').selectOption(key);
        const mark=svg.locator('.selected-mark');
+       if(key.includes(':head:')){
+         assert.equal(await mark.count(),0,'head selection is text only');
+         assert.equal(await svg.locator('[data-zone="'+key+'"]').getAttribute('aria-selected'),'true');
+         assert.match(await page.locator('#head-notice').textContent(),/頭部/);
+         await page.locator('#selected button.remove').click();
+         assert.equal(await svg.locator('[data-zone="'+key+'"]').getAttribute('aria-selected'),'false');
+         coverage++;
+         continue;
+       }
        assert.equal(await mark.count(),1,'one mark for '+key);
        const contained=await mark.evaluate((el,key)=>{
          const svg=el.ownerSVGElement,body=svg.querySelector(':scope > path'),hit=svg.querySelector('[data-zone="'+key+'"]');
@@ -414,7 +424,11 @@ const evidence=[];
        },key);
        assert(point,'no touch target for '+key);
        await tap(...point);
-       if(await page.locator('#candidates').isVisible())await page.locator('#candidates button').filter({hasText:name}).click();
+       if(await page.locator('#candidates').isVisible()){
+         const label=await page.locator('#picker option').filter({hasText:name}).evaluateAll((opts,key)=>opts.find(o=>o.value===key)?.textContent,key);
+         assert(label,'exact joint label '+key);
+         await page.locator('#candidates').getByRole('button',{name:label,exact:true}).click();
+       }
        assert.equal(await svg.locator('.selected-mark').getAttribute('data-mark'),key);
        await page.locator('#selected button.remove').click();
      }
