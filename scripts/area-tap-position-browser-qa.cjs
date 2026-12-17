@@ -145,6 +145,54 @@ const evidence=[];
      }
    }
  }
+ // Knee: stable whole-region line, independent of a clear tap's position.
+ for(const [v,leftKnee,axis,screenLeft,yAbove] of [['F',246,320,'R',945],['B',1072,1143,'L',942]]){
+   await page.locator('[data-view='+v+']').click();
+   for(const side of ['R','L']){
+     const point=x=>side===screenLeft?x:2*axis-x;
+     const expected=[v,side,'jKnee','whole'].join(':');
+     const mark=svg.locator('.selected-mark');
+     let stable;
+     for(const [dx,dy] of [[0,0],[-7,7],[7,-7]]){
+       await tap(point(leftKnee+dx),991+dy);
+       assert(!(await page.locator('#candidates').isVisible()),'knee should select on first tap: '+expected);
+       assert.equal(await mark.count(),1);
+       assert.equal(await mark.getAttribute('data-mark'),expected);
+       const d=await mark.getAttribute('d');
+       if(stable)assert.equal(d,stable,'knee line changes with tap position');
+       stable=d;
+       assert(await mark.evaluate((el,key)=>{
+         const svg=el.ownerSVGElement,len=el.getTotalLength(),body=svg.querySelector(':scope > path'),hit=svg.querySelector('[data-zone="'+key+'"]');
+         return len>=hit.getBBox().width*.5&&Array.from({length:21},(_,i)=>el.getPointAtLength(i*len/20)).every(p=>body.isPointInFill(p)&&hit.isPointInFill(p));
+       },expected),'knee arc fits its region');
+       await tap(point(leftKnee),991);
+       assert.equal(await mark.count(),0);
+     }
+     const above=v==='F'?260:1077;
+     await tap(point(above),yAbove);
+     assert.equal(await mark.getAttribute('data-mark'),[v,side,v==='F'?'quads':'hamstrings','whole'].join(':'));
+     await tap(point(above),yAbove);
+     assert.equal(await mark.count(),0);
+     const below=v==='F'?259:1090;
+     await tap(point(below),1145);
+     assert.match(await mark.getAttribute('data-mark'),new RegExp('^'+v+':'+side+':'+(v==='F'?'shin':'calf')+':whole:'));
+     await tap(point(below),1145);
+     assert.equal(await mark.count(),0);
+     // A true overlap should never silently claim the knee or the thigh.
+     const overlapY=v==='F'?966:963;
+     const overlap=await svg.evaluate((el,{x,y,key,v,side})=>{
+       const p=new DOMPoint(x,y);
+       const body=el.querySelector(':scope > path');
+       const knee=el.querySelector('[data-zone="'+key+'"]');
+       const thigh=[...el.querySelectorAll('[data-zone]')].find(shape=>new RegExp('^'+v+':'+side+':(itBand|quads|hamstrings|adductors):').test(shape.dataset.zone)&&shape.isPointInFill(p));
+       return body.isPointInFill(p)&&knee.isPointInFill(p)&&!!thigh;
+     },{x:point(leftKnee),y:overlapY,key:expected,v,side});
+     assert(overlap,'test must touch an actual shared edge: '+expected);
+     await tap(point(leftKnee),overlapY);
+     assert.equal(await mark.count(),0,'shared edge may not select automatically');
+     assert(await page.locator('#candidates').isVisible());
+   }
+ }
  // Exhaustive list selection checks every available location, including small joints
  // that can also legitimately produce disambiguation when tapped on the figure.
  if(width===390&&height===664){
@@ -270,7 +318,7 @@ const evidence=[];
  await page.getByRole('button',{name:'Back to tapping'}).click();
  assert.equal(await svg.getAttribute('data-mode'),'area');
  assert.equal(await storage(),store);
- console.log(engine.name(),width,height,'PASS','16 fixed locations, 36 direct thigh taps, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
+ console.log(engine.name(),width,height,'PASS','16 fixed locations, 36 direct thigh taps, 12 direct knee taps, 12 boundary taps, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
  await page.close();
  }}finally{await b.close();}
  }

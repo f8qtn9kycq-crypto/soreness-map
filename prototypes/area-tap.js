@@ -183,7 +183,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=r.thighSurface?null:p;
+    let at=(r.thighSurface||r.id==='jKnee')?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -203,6 +203,21 @@
     if(r.thighSurface){
       const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:'center'});
       return rail?{...r,mark:path(rail.samples)}:null;
+    }
+    if(r.id==='jKnee'){
+      // One stable, shallow joint arc for all taps in this knee surface.
+      // Clip against the real visible region; do not enlarge the hit zone.
+      let lo=at.x,hi=at.x;
+      while(lo-1>=box.x&&inside(lo-1,at.y))lo--;
+      while(hi+1<=box.x+box.width&&inside(hi+1,at.y))hi++;
+      const middle=(lo+hi)/2;
+      for(const fraction of [.86,.78,.68]){
+        const samples=Array.from({length:17},(_,i)=>{
+          const u=(i-8)/8;
+          return [middle+u*(hi-lo)*fraction/2,at.y+(u*u-.5)*box.height*.16*(r.view==='F'?1:-1)];
+        });
+        if(samples.every(xy=>inside(...xy)))return {...r,mark:path(samples)};
+      }
     }
     if(lane?.samples?.length>2)return {...r,lane:lane.side,mark:path(lane.samples)};
     const profile=markDirection[r.id];
