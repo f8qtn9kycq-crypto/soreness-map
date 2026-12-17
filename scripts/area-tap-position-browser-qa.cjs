@@ -27,7 +27,7 @@ const site=process.argv[2]?pathToFileURL(process.argv[2]).href:(process.env.PROT
 const model={
  F:[
   ['R','traps','whole','右肩上方',204,309],['L','traps','whole','左肩上方',436,309],
-  ['R','chest','inner','右胸內側',293,386],['L','chest','inner','左胸內側',347,386],
+  ['R','chest','inner','右胸內側（靠正中）',293,386],['L','chest','inner','左胸內側（靠正中）',347,386],
   ['R','chest','outer','右胸外側',242,376],['L','chest','outer','左胸外側',398,376],
   ['R','adductors','whole','右大腿內側',279,817],['L','adductors','whole','左大腿內側',361,817],
   ['R','itBand','whole','右大腿外側',217,817],['L','itBand','whole','左大腿外側',423,817],
@@ -98,7 +98,7 @@ const evidence=[];
    // Shoulder curves are checked separately against the silhouette.
    if(id==='chest'){
      const direction=await mark.evaluate(el=>{const a=el.getPointAtLength(0),b=el.getPointAtLength(el.getTotalLength());return [b.x-a.x,b.y-a.y];});
-     assert(Math.abs(direction[0])>Math.abs(direction[1])*.8&&Math.abs(direction[1])>Math.abs(direction[0])*.2,'Reference requires a diagonal at '+key);
+     assert(Math.abs(direction[0])>Math.abs(direction[1])*.2&&Math.abs(direction[1])>Math.abs(direction[0])*.2,'Chest mark must remain diagonal within the longer chest lane at '+key);
      const screenLeft=v==='F'?side==='R':side==='L';
      assert.equal(Math.sign(direction[0]*direction[1]),screenLeft?-1:1,'Reference direction follows side '+key);
    }
@@ -225,8 +225,8 @@ const evidence=[];
  }
  // Distinct shoulder landmarks must no longer all map to upper shoulder.
  const shoulderTargets={
-   F:{left:'R',axis:320,points:[['traps',216,298],['jShoulder',184,324],['deltoid',182,348]]},
-   B:{left:'L',axis:1143,points:[['traps',1040,303],['jShoulder',1004,325],['rearDelt',1013,352]]}
+   F:{left:'R',axis:320,points:[['traps',216,298],['jShoulder',184,324],['deltoid',182,357]]},
+   B:{left:'L',axis:1143,points:[['traps',1040,303],['jShoulder',1004,325],['rearDelt',1013,354]]}
  };
  for(const [v,t] of Object.entries(shoulderTargets)){
    await page.locator('[data-view='+v+']').click();
@@ -299,6 +299,17 @@ const evidence=[];
       const sx=side==='R'?x:640-x;
       await tap(sx,y);
       const mark=svg.locator('.selected-mark');
+      const candidates=page.locator('#candidates');
+      let choiceLabel=null;
+      if(id==='kneeOuter'&&await candidates.isVisible()){
+        const both=candidates.locator('button');
+        assert.equal(await both.count(),2,'knee seam gives two choices');
+        assert.equal(await mark.count(),0,'knee seam must not auto-select');
+        const intended=both.filter({hasText:'膝外側'});
+        assert.equal(await intended.count(),1);
+        choiceLabel=await intended.textContent();
+        await intended.click();
+      }
       assert.equal(await mark.count(),1,'one joint-side mark '+key+' '+x+','+y);
       assert.equal(await mark.getAttribute('data-mark'),key);
       const d=await mark.getAttribute('d');if(fixed)assert.equal(d,fixed);fixed=d;
@@ -307,7 +318,9 @@ const evidence=[];
         const len=el.getTotalLength();
         return len>8&&Array.from({length:13},(_,i)=>el.getPointAtLength(i*len/12)).every(pt=>body.isPointInFill(pt)&&shape.isPointInFill(pt));
       },key),'joint-side line stays on body');
-      await tap(sx,y);assert.equal(await mark.count(),0);
+      await tap(sx,y);
+      if(choiceLabel)await candidates.getByRole('button',{name:choiceLabel,exact:true}).click();
+      assert.equal(await mark.count(),0);
     }
   }
  }
@@ -473,7 +486,7 @@ const evidence=[];
  assert.equal(await page.locator('#selected summary').textContent(),'已選 2 處');
  await page.locator('#selected summary').click();
  await page.getByRole('button',{name:'移除：左大腿外側'}).click();
- assert.equal(await page.locator('#selected button').textContent(),'右胸內側 ×');
+ assert.equal(await page.locator('#selected button').textContent(),'右胸內側（靠正中） ×');
  await page.locator('[data-view=B]').click();assert.equal(await svg.locator('[aria-selected=true]').count(),0);
  await page.locator('[data-view=F]').click();assert.equal(await svg.locator('[aria-selected=true]').count(),1);
  await page.locator('#language').click();

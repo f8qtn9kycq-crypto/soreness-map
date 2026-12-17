@@ -160,7 +160,7 @@
     svg.dataset.mode=mode;svg.replaceChildren();pathList=[];
     const defs=make('defs'), bodyClip=make('clipPath',{id:'body-clip'});
     bodyClip.append(make('path',{d:art.outline}));defs.append(bodyClip);svg.append(defs);
-    outline=make('path',{d:art.outline,fill:'#efc3a5',stroke:'#72594c','stroke-width':3});
+    outline=make('path',{d:art.outline,fill:'#fcebdc',stroke:'#72594c','stroke-width':3});
     svg.append(outline);
     const areas=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});svg.append(areas);
     // Surface-location shapes are broad landmarks, not individual muscle paths.
