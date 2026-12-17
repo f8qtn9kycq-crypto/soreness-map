@@ -87,7 +87,7 @@ async function run([engine,width,height]){
     if(mark.length||intendedChoice)await remove();
    }
   }
-  assert.equal(areas.length,125);
+  assert.equal(areas.length,129);
   const seams=[];
   for(const [view,points,allowed] of boundaries){
    await page.locator('[data-view='+view+']').click();

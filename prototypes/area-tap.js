@@ -6,8 +6,8 @@
     zh:{eyebrow:'互動預覽 · 不會儲存',title:'點選痠痛部位',area:'點選部位',draw:'手繪',F:'正面',B:'背面',tip:'點一下人體，即可選取整塊。',brush:'用手指畫出範圍；不會儲存。',outside:'這裡沒有可選部位。',pick:'這裡有重疊部位，請選一個。',picker:'選擇部位',alternate:'也可用部位清單',map:'人體示意',removed:'已取消',removeLabel:'移除',drawn:'已標出手繪範圍。',clear:'清除手繪',limit:'此圖只記錄感覺的位置，不辨識肌肉傷病，也不會讀取或儲存任何紀錄。',R:'右',L:'左',traps:'肩上方',adductors:'大腿內側',itBand:'大腿外側',inner:'胸內側（靠胸骨）',outer:'胸外側（靠手臂）'},
     en:{eyebrow:'Interactive preview · nothing is saved',title:'Select a sore area',area:'Tap an area',draw:'Draw',F:'Front',B:'Back',tip:'Tap once to select an entire area.',brush:'Draw a range with one finger. Nothing is saved.',outside:'No selectable area here.',pick:'These areas overlap. Pick one.',picker:'Choose an area',alternate:'Choose from a list',map:'body diagram',removed:'Removed',removeLabel:'Remove',drawn:'Drawing marked.',clear:'Clear drawing',limit:'This diagram logs where you feel discomfort. It does not identify an injury, and no records are read or saved.',R:'Right ',L:'Left ',traps:'upper shoulder',adductors:'inner thigh',itBand:'outer thigh',inner:'inner chest (near sternum)',outer:'outer chest (near arm)'}
   };
-  Object.assign(labels.zh,{tip:'點一下你覺得痠痛的位置。',alternate:'用清單選',more:'更多',area:'回到點選',draw:'手繪範圍',limit:'只標記感覺的位置，不辨識肌肉傷病。',inner:'胸內側',outer:'胸外側',directions:'人體方向',headArms:'肩頸與手臂',torso:'胸腹與背部',legs:'髖腿與腳',other:'其他部位',summary:n=>'已選 '+n+' 處'});
-  Object.assign(labels.en,{tip:'Tap where you feel sore.',alternate:'Choose from a list',more:'More',area:'Back to tapping',draw:'Draw an area',limit:'Marks where you feel sore, not a muscle injury.',inner:'inner chest',outer:'outer chest',directions:'Body view',headArms:'Neck, shoulders and arms',torso:'Chest, belly and back',legs:'Hips, legs and feet',other:'Other areas',summary:n=>n+' areas selected'});
+  Object.assign(labels.zh,{insideGap:'這裡還沒有可直接選的區域。可試局部放大，或用清單選。',tip:'點一下你覺得痠痛的位置。',alternate:'用清單選',more:'更多',area:'回到點選',draw:'手繪範圍',limit:'只標記感覺的位置，不辨識肌肉傷病。',inner:'胸內側',outer:'胸外側',directions:'人體方向',headArms:'肩頸與手臂',torso:'胸腹與背部',legs:'髖腿與腳',other:'其他部位',summary:n=>'已選 '+n+' 處'});
+  Object.assign(labels.en,{insideGap:'No direct region here. Try zooming in or choosing from the list.',tip:'Tap where you feel sore.',alternate:'Choose from a list',more:'More',area:'Back to tapping',draw:'Draw an area',limit:'Marks where you feel sore, not a muscle injury.',inner:'inner chest',outer:'outer chest',directions:'Body view',headArms:'Neck, shoulders and arms',torso:'Chest, belly and back',legs:'Hips, legs and feet',other:'Other areas',summary:n=>n+' areas selected'});
   const plain={
     scm:['頸前側','front of neck'],deltoid:['肩外側','outer shoulder'],rearDelt:['肩後側（三角肌後側）','back of shoulder (rear deltoid area)'],rotator:['肩胛外側','outer shoulder blade'],
     biceps:['上臂前側','front of upper arm'],triceps:['上臂後側','back of upper arm'],forearmF:['前臂掌側','palm side of forearm'],forearmE:['前臂背側','back of forearm'],
@@ -17,7 +17,7 @@
     jAnkle:['踝關節','ankle joint'],shin:['小腿前側','shin'],calf:['小腿後側','calf'],achilles:['腳跟後方','back of heel']
   };
   const zones={
-    headArms:['scm','traps','deltoid','rearDelt','rotator','biceps','triceps','forearmF','forearmE'],
+    headArms:['head','neckBase','jNeck','scm','traps','deltoid','rearDelt','rotator','biceps','triceps','forearmF','forearmE'],
     torso:['chest','sternum','lateralRibs','abs','obliques','rhomboid','gaohuang','lats','erector','backWaistSide','backWaistMiddle'],
     legs:['kneeOuter','kneeInner','kneeBelow','jAnkle','ankleOuter','ankleInner','hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
@@ -25,7 +25,7 @@
   let zoom=null, zoomOpen=false;
   const zoomNames={zh:{open:'局部放大',close:'顯示全身',group:'放大部位',upper:'上半身',neck:'肩頸',chest:'胸部',back:'上背',ribs:'側肋',knee:'膝',ankle:'踝',heel:'腳跟'},en:{open:'Zoom in',close:'Full body',group:'Zoom region',upper:'Upper body',neck:'Neck and shoulders',chest:'Chest',back:'Upper back',ribs:'side ribs',knee:'knee',ankle:'ankle',heel:'heel'}};
   const zoomFrames={F:{ribs:[240,450,215,220],knee:[260,1016,180,185],ankle:[276,1314,155,195]},B:{heel:[1100,1304,155,195]}};
-  const centerZoomFrames={F:{neck:[320,285,400,235],chest:[320,391,275,150]},B:{neck:[1143,285,400,235],back:[1143,418,275,145]}};
+  const centerZoomFrames={F:{neck:[320,220,412,400],chest:[320,391,275,150]},B:{neck:[1143,220,412,400],back:[1143,418,275,145]}};
   const zoomName=({part,side})=>side?t(side)+zoomNames[lang][part]:zoomNames[lang][part];
   const selected=new Map(), strokes={F:[],B:[]};
   const laneLabels={zh:{outer:'外側',center:'中間',inner:'內側'},en:{outer:'outer',center:'middle',inner:'inner'}};
@@ -44,7 +44,7 @@
     jNeck:[.18,1,14], jShoulder:[.2,-1,13], jElbow:[1,.4,12], jWrist:[1,.45,10], jHand:[.55,-1,9],
     kneeOuter:[.1,1,9], kneeInner:[.1,1,12], kneeBelow:[1,.1,13], ankleOuter:[.08,1,12], ankleInner:[.08,1,12],
     jHip:[1,.55,13], jKnee:[1,0,13], jAnkle:[1,.1,10], jFoot:[.55,-1,11],
-    sternum:[0,1,26], jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
+    head:[1,0,34], neckBase:[0,1,26], sternum:[0,1,26], jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
   });
   const t=k=>labels[lang][k];
   const name=r=>(r.side==='C'?'':t(r.side))+(r.surfaceLabel?.[lang==='zh'?0:1]||t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id)+(r.lane?(lang==='zh'?' · ':' — ')+laneLabels[lang][r.lane]:'');
@@ -176,7 +176,7 @@
       const positions=view==='F'?[
         ['traps',[[150,265],[284,249],[292,316],[226,328],[202,321],[183,308],[155,306]]],
         ['jShoulder',[[155,306],[183,308],[202,321],[196,337],[173,340],[151,331]]],
-        ['deltoid',[[151,331],[173,340],[196,337],[217,343],[212,354],[174,364],[150,356]]]
+        ['deltoid',[[151,331],[173,340],[196,337],[217,343],[212,354],[185,375],[170,387],[150,381]]]
       ]:[
         ['traps',[[979,269],[1113,246],[1124,316],[1051,337],[1033,326],[1011,309],[975,307]]],
         ['jShoulder',[[975,307],[1011,309],[1033,326],[1020,338],[994,338],[972,329]]],
@@ -244,6 +244,15 @@
     // new broad areas take precedence on the figure and never ask a user to
     // distinguish anatomy just to select a place near a surface landmark.
     const replaced=new Set(['traps','jShoulder','deltoid','rearDelt','chest','abs','obliques','hipFlexor','jHip','rhomboid','lats','erector','rotator','gluteMax','gluteMed','adductors','itBand','quads','hamstrings',...(view==='F'?['forearmF','shin']:['triceps','forearmE','calf'])]);
+    const axis=horizontalCenter;
+    const centerPatch=(id,rows,label)=>{
+      const pts=[...rows.map(([y,w])=>[axis-w,y]),...[...rows].reverse().map(([y,w])=>[axis+w,y])];
+      return {...location('C',id,null,pts),headNeckSurface:true,surfaceLabel:label};
+    };
+    // Shape follows the real silhouette (including ears); the y=230 seam
+    // separates head from the neck without changing the underlying artwork.
+    surface.push(centerPatch('head',[[0,112],[230,112]],['頭部','head']));
+    surface.push(centerPatch('neckBase',[[230,8],[270,7],[305,5],[310,26],[320,25],[335,21]],['頸肩正中（脖子下方）','center below the neck']));
     if(view==='F'){
       const center=location('C','sternum',null,[[304,342],[336,342],[336,440],[304,440]]);
       surface.push({...center,midlineSurface:true,surfaceLabel:['胸骨（正中）','sternum (center)']});
@@ -279,7 +288,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.midlineSurface||r.lateralSurface||r.jointSurround||r.id==='achilles'||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
+    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.midlineSurface||r.headNeckSurface||r.lateralSurface||r.jointSurround||r.id==='achilles'||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -299,6 +308,50 @@
     if(r.thighSurface||r.lateralSurface||(r.torsoSurface&&r.id!=='chest')){
       const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:'center'});
       return rail?{...r,mark:path(rail.samples)}:null;
+    }
+    if(r.shoulderSurface||r.id==='head'){
+      // Trace an inset from the painted silhouette within this exact region.
+      // The tops run across; the outer shoulder follows the side downward.
+      const across=r.id==='traps'||r.id==='head', start=across?box.x:box.y;
+      const span=across?box.width:box.height, minor=across?box.y:box.x, sweep=across?box.height:box.width;
+      let run=[], best=[];
+      const retain=()=>{if(run.length>best.length)best=run;run=[];};
+      const toPoint=(major,edge)=>across?[major,edge]:[edge,major];
+      const segmentSafe=(from,to)=>{
+        const dx=to[0]-from[0],dy=to[1]-from[1],steps=Math.ceil(Math.hypot(dx,dy)*4);
+        for(let i=1;i<steps;i++)if(!inside(from[0]+dx*i/steps,from[1]+dy*i/steps))return false;
+        return true;
+      };
+      const inset=across?3:7;
+      for(let major=start+inset;major<=start+span-inset;major+=2){
+        // Stop the shoulder rail before it turns inward onto the neck.
+        if(r.id==='traps'&&Math.abs(major-(r.view==='F'?320:1143))<48){retain();continue;}
+        const row=[];
+        for(let j=1;j<sweep;j++){
+          const edge=minor+(across||sideLeft?j:sweep-j);
+          if(inside(...toPoint(major,edge)))row.push(edge);
+          else if(row.length)break;
+        }
+        if(row.length<6){retain();continue;}
+        const fraction=r.id==='head'?.27:.29;
+        const pt=toPoint(major,row[Math.max(2,Math.floor(row.length*fraction))]);
+        if(run.length){
+          const prev=run.at(-1);
+          if(!segmentSafe(prev,pt))retain();
+        }
+        run.push(pt);
+      }
+      retain();
+      if(best.length>=5){
+        const smooth=best.map((pt,i)=>{
+          if(i<2||i>best.length-3)return pt;
+          const neighbors=best.slice(i-2,i+3);
+          const average=[0,1].map(axis=>neighbors.reduce((sum,p)=>sum+p[axis],0)/neighbors.length);
+          return inside(...average)?average:pt;
+        });
+        const safe=smooth.every((pt,i)=>!i||segmentSafe(smooth[i-1],pt));
+        return {...r,mark:path(safe?smooth:best)};
+      }
     }
     if(r.id==='jKnee'){
       // One stable, shallow joint arc for all taps in this knee surface.
@@ -322,7 +375,7 @@
     const ux=vx*(sideLeft?1:-1)/norm, uy=vy/norm;
     const atLane=lane?.samples?.[0];
     const x=atLane? atLane[0]+.1 : at.x, y=atLane?atLane[1]:at.y;
-    const half=r.zone==='inner'&&!r.torsoSurface?Math.min(11,limit):limit;
+    const half=r.zone==='inner'&&!r.torsoSurface?Math.min(11,limit):Math.min(limit*1.28,limit+9);
     const sample=d=>[x+ux*d,y+uy*d];
     for(const distance of [half,half*.75,half*.50,half*.33,3]){
       const samples=Array.from({length:13},(_,i)=>sample((i-6)*distance/6));
@@ -374,7 +427,32 @@
     if(Math.hypot(event.clientX-previous.x,event.clientY-previous.y)>10)return;
     const p=point(event);if(!p)return;
     const candidates=$('candidates');candidates.hidden=true;
-    const hits=outline.isPointInFill(p)?pathList.filter(({shape})=>shape.isPointInFill(p)):[];
+    if(!outline.isPointInFill(p)){
+      // Preserve the legacy near-limb tolerance, but never draw from a tap
+      // outside the silhouette until the user confirms the nearby option.
+      const transform=svg.getScreenCTM(), nearby=new Map();
+      const unit=transform?1/Math.hypot(transform.a,transform.b):0;
+      if(unit)for(const direction of [-1,1]){
+        for(let distance=1;distance<=4;distance++){
+          const pt=pointAt(p.x+direction*distance*unit,p.y);
+          if(!outline.isPointInFill(pt))continue;
+          for(const hit of pathList){
+            if(!railHitIds.has(hit.r.id)||!hit.shape.isPointInFill(pt))continue;
+            const choice=selectionAt(hit,pt);
+            if(choice&&!nearby.has(selectionKey(choice)))nearby.set(selectionKey(choice),choice);
+          }
+          if(nearby.size)break;
+        }
+      }
+      if(nearby.size){
+        candidates.replaceChildren(...[...nearby.values()].map(choice=>node('button',name(choice),()=>toggle(choice,true))));
+        candidates.hidden=false;feedback(t('pick'));
+      }else feedback(t('outside'));
+      return;
+    }
+    const hits=pathList.filter(({shape})=>shape.isPointInFill(p));
+    const headNeck=hits.find(({r})=>r.headNeckSurface);
+    if(headNeck){selectHit(headNeck,p);return;}
     // Clear center of the visible joint wins before the forearm safety band.
     // Do not expand the ellipse or resolve the overlapping outer edge.
     const jointCenters=hits.filter(({r,shape})=>{
@@ -481,13 +559,31 @@
     if(near.length===1&&!direct.length){selectHit(near[0].hit,near[0].pt);return;}
     if(!near.length&&direct.length===1){selectHit(direct[0],p);return;}
     const options=[...direct.map(hit=>({hit,pt:p})),...near];
+    // Blank skin should respond, but not silently pick a different body part.
+    // Begin with the nearest visible candidates and don't jump an air gap.
+    if(!options.length&&unit){
+      const directions=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
+      for(const px of [2,4,6,8,10,12]){
+        for(const [dx,dy] of directions){
+          const x=dx*px*unit,y=dy*px*unit,pt=pointAt(p.x+x,p.y+y);
+          if(![.35,.7,1].every(f=>outline.isPointInFill(pointAt(p.x+f*x,p.y+f*y))))continue;
+          for(const hit of pathList){
+            if(options.some(x=>key(x.hit.r)===key(hit.r))||!hit.shape.isPointInFill(pt)||!selectionAt(hit,pt))continue;
+            options.push({hit,pt});
+            if(options.length>=3)break;
+          }
+          if(options.length>=3)break;
+        }
+        if(options.length)break;
+      }
+    }
     if(options.length){
       candidates.replaceChildren(...options.map(({hit,pt})=>{
         const possible=selectionAt(hit,pt);
         return node('button',name(possible||hit.r),()=>selectHit(hit,pt,true));
       }));
       candidates.hidden=false;feedback(t('pick'));
-    }else feedback(t('outside'));
+    }else feedback(t('insideGap'));
   });
   $('picker').addEventListener('change',event=>{
     if(mode!=='area')return;

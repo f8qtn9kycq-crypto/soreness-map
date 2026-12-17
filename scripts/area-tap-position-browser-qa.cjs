@@ -94,8 +94,9 @@ const evidence=[];
    assert(!(await page.locator('#candidates').isVisible()));
    assert.equal(await shape.evaluate(p=>getComputedStyle(p).fill),'rgba(0, 0, 0, 0)');
    const mark=svg.locator('.selected-mark');assert.equal(await mark.count(),1);
-   assert.deepEqual(await mark.evaluate(p=>[getComputedStyle(p).fill,getComputedStyle(p).stroke,getComputedStyle(p).strokeWidth]),['none','rgb(214, 130, 134)','2.5px']);
-   if(id==='traps'||id==='chest'){
+   assert.deepEqual(await mark.evaluate(p=>[getComputedStyle(p).fill,getComputedStyle(p).stroke,getComputedStyle(p).strokeWidth]),['none','rgb(184, 95, 106)','3.35px']);
+   // Shoulder curves are checked separately against the silhouette.
+   if(id==='chest'){
      const direction=await mark.evaluate(el=>{const a=el.getPointAtLength(0),b=el.getPointAtLength(el.getTotalLength());return [b.x-a.x,b.y-a.y];});
      assert(Math.abs(direction[0])>Math.abs(direction[1])*.8&&Math.abs(direction[1])>Math.abs(direction[0])*.2,'Reference requires a diagonal at '+key);
      const screenLeft=v==='F'?side==='R':side==='L';
@@ -385,7 +386,7 @@ const evidence=[];
      }
      await page.locator('#alternative summary').click();
    }
-   assert.equal(coverage,125,'full front/back location coverage');
+   assert.equal(coverage,129,'full front/back location coverage');
    for(const [v,side] of [['F','R'],['B','L']]){
      await page.locator('[data-view='+v+']').click();
      for(const [joint,name] of [['jElbow','肘'],['jWrist','腕'],['jKnee','膝'],['jAnkle','踝']]){
