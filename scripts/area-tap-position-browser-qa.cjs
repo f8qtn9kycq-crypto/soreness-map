@@ -111,6 +111,25 @@ const evidence=[];
    assert.equal(await shape.getAttribute('aria-selected'),'false');assert.equal(await svg.locator('.selected-mark').count(),0);
   }
  }
+ // Select the whole visible elbow or wrist from clear points on each side.
+ for(const [v,center,left,offset] of [['F',320,'R',0],['B',1143,'L',820]]){
+   await page.locator('[data-view='+v+']').click();
+   for(const side of ['R','L'])for(const [id,x,y] of [['jElbow',v==='F'?150:154,484],['jWrist',74,649]]){
+     const point=x=>side===left?x+offset:2*center-x-offset;
+     const key=[v,side,id,'whole'].join(':');let fixed;
+     for(const [dx,dy] of [[0,0],[-5,-5],[5,5]]){
+       await tap(point(x+dx),y+dy);
+       assert(!(await page.locator('#candidates').isVisible()),'clear joint must select directly: '+key);
+       const mark=svg.locator('.selected-mark');
+       assert.equal(await mark.count(),1,'one joint mark: '+key);
+       assert.equal(await mark.getAttribute('data-mark'),key);
+       const d=await mark.getAttribute('d');
+       if(fixed)assert.equal(d,fixed,'same joint, same line: '+key);
+       fixed=d;
+       await tap(point(x),y);assert.equal(await mark.count(),0);
+     }
+   }
+ }
  // Distinct shoulder landmarks must no longer all map to upper shoulder.
  const shoulderTargets={
    F:{left:'R',axis:320,points:[['traps',216,298],['jShoulder',184,324],['deltoid',182,348]]},
@@ -345,7 +364,7 @@ const evidence=[];
  await page.getByRole('button',{name:'Back to tapping'}).click();
  assert.equal(await svg.getAttribute('data-mode'),'area');
  assert.equal(await storage(),store);
- console.log(engine.name(),width,height,'PASS','16 fixed locations, 36 direct shoulder taps, 36 direct thigh taps, 12 direct knee taps, 12 boundary taps, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
+ console.log(engine.name(),width,height,'PASS','16 fixed locations, 24 direct arm-joint taps, 36 direct shoulder taps, 36 direct thigh taps, 12 direct knee taps, 12 boundary taps, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
  await page.close();
  }}finally{await b.close();}
  }

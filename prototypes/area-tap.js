@@ -26,6 +26,7 @@
   const laneLabels={zh:{outer:'外側',center:'中間',inner:'內側'},en:{outer:'outer',center:'middle',inner:'inner'}};
   const limbIds=new Set(['biceps','forearmF','shin','triceps','forearmE','calf']);
   const railHitIds=new Set(limbIds);
+  const armJointIds=new Set(['jElbow','jWrist']);
   // Authored tangents in screen-left coordinates, mirrored for screen-right.
   // They describe surface landmarks, not anatomy, pain level or diagnosis.
   const markDirection=Object.freeze({
@@ -195,7 +196,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=(r.thighSurface||r.shoulderSurface||r.id==='jKnee')?null:p;
+    let at=(r.thighSurface||r.shoulderSurface||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -283,6 +284,15 @@
     const p=point(event);if(!p)return;
     const candidates=$('candidates');candidates.hidden=true;
     const hits=outline.isPointInFill(p)?pathList.filter(({shape})=>shape.isPointInFill(p)):[];
+    // Clear center of the visible joint wins before the forearm safety band.
+    // Do not expand the ellipse or resolve the overlapping outer edge.
+    const jointCenters=hits.filter(({r,shape})=>{
+      if(!armJointIds.has(r.id))return false;
+      const b=shape.getBBox(), x=(p.x-b.x-b.width/2)/(b.width/2), y=(p.y-b.y-b.height/2)/(b.height/2);
+      return x*x+y*y<=.58*.58;
+    });
+    if(jointCenters.length===1){selectHit(jointCenters[0],p);return;}
+
     const thighs=hits.filter(({r})=>r.thighSurface);
     const thighJoints=thighs.length?hits.filter(({r})=>r.id==='jHip'||r.id==='jKnee'):[];
     if(thighs.length===1&&!thighJoints.length){selectHit(thighs[0],p);return;}
@@ -298,7 +308,7 @@
     const matrix=svg.getScreenCTM(), near=[];
     const unit=matrix?1/Math.hypot(matrix.a,matrix.b):0;
     const isForearm=({r})=>r.id==='forearmF'||r.id==='forearmE';
-    const isArmJoint=({r})=>r.id==='jWrist'||r.id==='jElbow';
+    const isArmJoint=({r})=>armJointIds.has(r.id);
     if(matrix&&direct.length===1&&(isForearm(direct[0])||isArmJoint(direct[0]))){
       const hit=direct[0], other=isForearm(hit)?isArmJoint:isForearm;
       const counterparts=pathList.filter(candidate=>other(candidate)&&candidate.r.side===hit.r.side);
