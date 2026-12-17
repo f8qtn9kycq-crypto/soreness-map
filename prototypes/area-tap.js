@@ -27,6 +27,7 @@
   const limbIds=new Set(['biceps','forearmF','shin','triceps','forearmE','calf']);
   const railHitIds=new Set(limbIds);
   const armJointIds=new Set(['jElbow','jWrist']);
+  const neckIds=new Set(['jNeck','scm']);
   // Authored tangents in screen-left coordinates, mirrored for screen-right.
   // They describe surface landmarks, not anatomy, pain level or diagnosis.
   const markDirection=Object.freeze({
@@ -196,7 +197,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=(r.thighSurface||r.shoulderSurface||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
+    let at=(r.thighSurface||r.shoulderSurface||r.id==='jKnee'||armJointIds.has(r.id)||neckIds.has(r.id))?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -297,14 +298,25 @@
     const thighJoints=thighs.length?hits.filter(({r})=>r.id==='jHip'||r.id==='jKnee'):[];
     if(thighs.length===1&&!thighJoints.length){selectHit(thighs[0],p);return;}
     const shoulders=hits.filter(({r})=>r.shoulderSurface);
-    if(shoulders.length===1){selectHit(shoulders[0],p);return;}
+    const necks=hits.filter(({r})=>neckIds.has(r.id));
+    // Use existing neck shapes only. A central clear neck landmark should
+    // not be swallowed by the shoulder surface; the seam remains ambiguous.
+    const fromMiddle=Math.abs(p.x-(view==='F'?320:1143));
+    const neckBand=view==='F'?fromMiddle<=43&&p.y>=252&&p.y<=319:fromMiddle<=44&&p.y>=246&&p.y<=290;
+    if(neckBand&&necks.length){
+      const kind=view==='B'||p.y<=283?'jNeck':p.y>=302?'scm':null;
+      const preferred=kind?necks.filter(({r})=>r.id===kind):[];
+      if(preferred.length===1){selectHit(preferred[0],p);return;}
+    }
+    const neckSeam=neckBand&&necks.length&&shoulders.length;
+    if(!neckSeam&&shoulders.length===1){selectHit(shoulders[0],p);return;}
     const surfaceHit=hits.find(({r})=>r.surface);
     const directLimb=hits.find(({r})=>railHitIds.has(r.id));
     // Surface labels remain direct, except at the forearm joint transitions.
     // Those overlaps need a choice before either the wrist/elbow or forearm is marked.
     const armSurface=surfaceHit&&['forearmF','forearmE'].includes(surfaceHit.r.id);
     const sharedJoints=armSurface?hits.filter(({r})=>r.id==='jWrist'||r.id==='jElbow'):[];
-    const direct=shoulders.length?shoulders:thighs.length?[...thighs,...thighJoints]:surfaceHit?[surfaceHit,...sharedJoints]:hits;
+    const direct=neckSeam?[...necks,...shoulders]:shoulders.length?shoulders:thighs.length?[...thighs,...thighJoints]:surfaceHit?[surfaceHit,...sharedJoints]:hits;
     const matrix=svg.getScreenCTM(), near=[];
     const unit=matrix?1/Math.hypot(matrix.a,matrix.b):0;
     const isForearm=({r})=>r.id==='forearmF'||r.id==='forearmE';
