@@ -419,6 +419,12 @@
     const m=svg.getScreenCTM();if(!m)return null;
     return new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse());
   }
+  const exceedsTapSlop=(event,start)=>Math.hypot(event.clientX-start.x,event.clientY-start.y)>10;
+  // Once movement exceeds the tap slop, returning to the origin is not a tap.
+  // Track on the document so moving across the SVG edge also cancels.
+  document.addEventListener('pointermove',event=>{
+    if(gesture?.id===event.pointerId&&!gesture.points&&exceedsTapSlop(event,gesture))gesture=null;
+  },true);
   // A second finger cancels the first finger's pending mark, even if it lands
   // outside the SVG. Leave native scrolling and pinch zoom to the browser.
   document.addEventListener('pointerdown',event=>{
@@ -446,7 +452,7 @@
     if(gesture?.id!==event.pointerId)return;
     const previous=gesture;gesture=null;
     if(previous.points){strokes[view].push(previous.points);repaintStrokes();repaintSelection();say(t('drawn'));return;}
-    if(Math.hypot(event.clientX-previous.x,event.clientY-previous.y)>10)return;
+    if(exceedsTapSlop(event,previous))return;
     const p=point(event);if(!p)return;
     const candidates=$('candidates');candidates.hidden=true;
     if(!outline.isPointInFill(p)){
@@ -796,4 +802,3 @@
   $('language').addEventListener('click',()=>{lang=lang==='zh'?'en':'zh';sync();});
   sync();
 })();
-

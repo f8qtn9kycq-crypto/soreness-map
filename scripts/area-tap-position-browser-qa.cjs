@@ -80,6 +80,29 @@ const evidence=[];
  const store=await storage();
  const at=async(x,y)=>svg.evaluate((el,[x,y])=>{const p=new DOMPoint(x,y).matrixTransform(el.getScreenCTM());return {x:p.x,y:p.y};},[x,y]);
  const tap=async(x,y)=>{const p=await at(x,y);await page.touchscreen.tap(p.x,p.y);};
+ // A drag that returns to the starting landmark must neither add nor remove it.
+ const areaGesture=async(kind,id,moves,end=0)=>svg.evaluate((el,{kind,id,moves,end})=>{
+  const p=new DOMPoint(320,389).matrixTransform(el.getScreenCTM());
+  const send=(target,type,dx)=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,
+   pointerId:id,pointerType:kind,isPrimary:true,button:0,clientX:p.x+dx,clientY:p.y}));
+  send(el,'pointerdown',0);
+  for(const [dx,offMap] of moves)send(offMap?document:el,'pointermove',dx);
+  send(el,'pointerup',end);
+ },{kind,id,moves,end});
+ const sternum=svg.locator('[data-mark="F:C:sternum:whole"]');
+ await areaGesture('touch',801,[[60,false],[0,false]]);
+ assert.equal(await sternum.count(),0,'returning touch drag must not add a mark');
+ assert.equal(await page.locator('#candidates').isVisible(),false);
+ await areaGesture('touch',802,[[9,false],[0,false]]);
+ assert.equal(await sternum.count(),1,'small touch jitter still selects');
+ const sternumLine=await sternum.getAttribute('d');
+ await areaGesture('mouse',803,[[60,true],[0,false]]);
+ assert.equal(await sternum.getAttribute('d'),sternumLine,'returning mouse drag must not remove a mark');
+ await areaGesture('touch',804,[[0,false]],20);
+ assert.equal(await sternum.getAttribute('d'),sternumLine,'release slop remains enforced');
+ await areaGesture('touch',805,[],0);
+ assert.equal(await sternum.count(),0,'a fresh tap can still remove the mark');
+
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
  assert((await page.locator('#more summary').boundingBox()).y+44<=height);
  for(const v of ['F','B']){
