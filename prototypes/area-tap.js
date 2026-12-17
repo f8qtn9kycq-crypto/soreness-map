@@ -19,7 +19,7 @@
   const zones={
     headArms:['scm','traps','deltoid','rearDelt','rotator','biceps','triceps','forearmF','forearmE'],
     torso:['chest','lateralRibs','abs','obliques','rhomboid','lats','erector','backWaistSide','backWaistMiddle'],
-    legs:['hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
+    legs:['kneeOuter','kneeInner','kneeBelow','ankleOuter','ankleInner','hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
   let zoomUpper=false;
@@ -38,6 +38,7 @@
     triceps:[.22,-1,26], forearmE:[.55,-1,26], gluteMax:[1,.6,21], gluteMed:[1,.65,21],
     hamstrings:[.1,1,29], calf:[.07,1,26], achilles:[.04,1,13],
     jNeck:[.18,1,14], jShoulder:[.2,-1,13], jElbow:[1,.4,12], jWrist:[1,.45,10], jHand:[.55,-1,9],
+    kneeOuter:[.1,1,9], kneeInner:[.1,1,12], kneeBelow:[1,.1,13], ankleOuter:[.08,1,12], ankleInner:[.08,1,12],
     jHip:[1,.55,13], jKnee:[1,0,13], jAnkle:[1,.1,10], jFoot:[.55,-1,11],
     jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
   });
@@ -173,7 +174,20 @@
         return {...location(side,id,zone,pts),torsoSurface:true,surfaceLabel:[zh,en]};
       }));
     }
-    const surface=['R','L'].flatMap(side=>[...thighLocations(side),...shoulderLocations(side),...torsoLocations(side),...(view==='F' ? [
+    function jointSurroundLocations(side){
+      if(view!=='F')return [];
+      const specs=[
+        ['kneeOuter','膝外側','outer knee',[[229,972],[249,972],[247,985],[232,986]]],
+        ['kneeInner','膝內側','inner knee',[[269,973],[295,978],[296,1016],[270,1015]]],
+        ['kneeBelow','膝下方','below the knee',[[243,1026],[286,1026],[285,1057],[241,1057]]],
+        ['ankleOuter','外踝附近','outer ankle',[[254,1306],[269,1306],[268,1340],[254,1340]]],
+        ['ankleInner','內踝附近','inner ankle',[[284,1306],[298,1306],[298,1340],[284,1340]]]
+      ];
+      return specs.map(([id,zh,en,points])=>({
+        ...location(side,id,null,points),jointSurround:true,surfaceLabel:[zh,en]
+      }));
+    }
+    const surface=['R','L'].flatMap(side=>[...thighLocations(side),...shoulderLocations(side),...torsoLocations(side),...jointSurroundLocations(side),...(view==='F' ? [
       // Side-rib landmark carved out of the outer chest/abdomen transition.
       // Its front-view path does not extend into the back or change the artwork.
       {...location(side,'lateralRibs',null,[[215,426],[239,426],[249,448],[249,478],[243,501],[225,501],[222,460]]), lateralSurface:true},
@@ -221,7 +235,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.lateralSurface||r.id==='achilles'||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
+    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.lateralSurface||r.jointSurround||r.id==='achilles'||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -328,6 +342,9 @@
     });
     if(heelCore){selectHit(heelCore,p);return;}
 
+
+    const jointSurround=hits.find(({r})=>r.jointSurround);
+    if(jointSurround){selectHit(jointSurround,p);return;}
 
     const thighs=hits.filter(({r})=>r.thighSurface);
     const thighJoints=thighs.length?hits.filter(({r})=>r.id==='jHip'||r.id==='jKnee'):[];

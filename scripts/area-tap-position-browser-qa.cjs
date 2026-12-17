@@ -282,6 +282,33 @@ const evidence=[];
      }
    }
  }
+ await page.locator('[data-view=F]').click();
+ for(const side of ['R','L']){
+  for(const [id,points] of [
+    ['kneeOuter',[[240,977],[240,981],[242,984]]],
+    ['kneeInner',[[281,990],[280,982],[284,1004]]],
+    ['kneeBelow',[[264,1040],[258,1033],[270,1048]]],
+    ['ankleOuter',[[263,1323],[263,1314],[263,1332]]],
+    ['ankleInner',[[290,1323],[290,1314],[289,1332]]],
+  ]){
+    const key='F:'+side+':'+id+':whole';
+    let fixed;
+    for(const [x,y] of points){
+      const sx=side==='R'?x:640-x;
+      await tap(sx,y);
+      const mark=svg.locator('.selected-mark');
+      assert.equal(await mark.count(),1,'one joint-side mark '+key+' '+x+','+y);
+      assert.equal(await mark.getAttribute('data-mark'),key);
+      const d=await mark.getAttribute('d');if(fixed)assert.equal(d,fixed);fixed=d;
+      assert(await mark.evaluate((el,key)=>{
+        const itsSvg=el.ownerSVGElement,body=itsSvg.querySelector(':scope > path'),shape=itsSvg.querySelector('[data-zone="'+key+'"]');
+        const len=el.getTotalLength();
+        return len>8&&Array.from({length:13},(_,i)=>el.getPointAtLength(i*len/12)).every(pt=>body.isPointInFill(pt)&&shape.isPointInFill(pt));
+      },key),'joint-side line stays on body');
+      await tap(sx,y);assert.equal(await mark.count(),0);
+    }
+  }
+ }
  // Knee: stable whole-region line, independent of a clear tap's position.
  for(const [v,leftKnee,axis,screenLeft,yAbove] of [['F',246,320,'R',945],['B',1072,1143,'L',942]]){
    await page.locator('[data-view='+v+']').click();
@@ -354,7 +381,7 @@ const evidence=[];
      }
      await page.locator('#alternative summary').click();
    }
-   assert.equal(coverage,112,'full front/back location coverage');
+   assert.equal(coverage,122,'full front/back location coverage');
    for(const [v,side] of [['F','R'],['B','L']]){
      await page.locator('[data-view='+v+']').click();
      for(const [joint,name] of [['jElbow','肘'],['jWrist','腕'],['jKnee','膝'],['jAnkle','踝']]){
