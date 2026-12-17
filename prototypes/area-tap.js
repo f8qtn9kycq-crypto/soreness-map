@@ -221,7 +221,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.lateralSurface||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
+    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.lateralSurface||r.id==='achilles'||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -317,6 +317,17 @@
       return x*x+y*y<=.58*.58;
     });
     if(jointCenters.length===1){selectHit(jointCenters[0],p);return;}
+
+    // The central back-of-heel cue used to fall through to the long calf
+    // surface. Prefer it only within the existing heel shape's upper core;
+    // leave the center of the rear ankle outside that decision.
+    const heelCore=hits.find(({r,shape})=>{
+      if(r.id!=='achilles')return false;
+      const box=shape.getBBox(),cx=box.x+box.width/2,cy=box.y+box.height/2;
+      return Math.abs(p.x-cx)<=box.width*.39&&p.y>=cy-20&&p.y<=cy+14;
+    });
+    if(heelCore){selectHit(heelCore,p);return;}
+
 
     const thighs=hits.filter(({r})=>r.thighSurface);
     const thighJoints=thighs.length?hits.filter(({r})=>r.id==='jHip'||r.id==='jKnee'):[];
