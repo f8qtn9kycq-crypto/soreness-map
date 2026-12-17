@@ -344,6 +344,14 @@
     const m=svg.getScreenCTM();if(!m)return null;
     return new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse());
   }
+  // A second finger cancels the first finger's pending mark, even if it lands
+  // outside the SVG. Leave native scrolling and pinch zoom to the browser.
+  document.addEventListener('pointerdown',event=>{
+    if(event.pointerType!=='touch'||event.isPrimary||!gesture)return;
+    const drawing=!!gesture.points;
+    gesture=null;
+    if(drawing)repaintStrokes();
+  },true);
   svg.addEventListener('pointerdown',event=>{
     if(!event.isPrimary||event.button!==0)return;
     const p=point(event);
@@ -408,7 +416,13 @@
     if(upperArm.length===1&&!shoulders.length){selectHit(upperArm[0],p);return;}
 
     const spine=torso.length?hits.filter(({r,shape})=>{
-      if(r.id==='jThoracic'||r.id==='jLumbar')return Math.abs(p.x-1143)<=18;
+      if(r.id==='jThoracic')return Math.abs(p.x-1143)<=18;
+      if(r.id==='jLumbar'){
+        const b=shape.getBBox(), cx=b.x+b.width/2, cy=b.y+b.height/2;
+        // Offer a choice in the inner core of each lower-back marker. Keep
+        // the upper lumbar flank as a direct surface tap on both sides.
+        return Math.abs(p.x-1143)<=18||(Math.abs(p.x-cx)<=b.width*.25&&p.y>=cy-2&&p.y<=cy+b.height*.22);
+      }
       if(r.id!=='jSI')return false;
       const b=shape.getBBox(),x=(p.x-b.x-b.width/2)/(b.width/2),y=(p.y-b.y-b.height/2)/(b.height/2);
       return x*x+y*y<=.65*.65;

@@ -46,3 +46,5 @@ jobs:
           node scripts/trend-overview-qa.cjs
           PROTOTYPE_URL=http://127.0.0.1:8770/prototypes/area-tap.html node scripts/area-tap-position-browser-qa.cjs
           PROTOTYPE_URL=http://127.0.0.1:8770/prototypes/area-tap.html node scripts/area-tap-heel-browser-qa.cjs
+          PROTOTYPE_URL=http://127.0.0.1:8770/prototypes/area-tap.html node scripts/area-tap-landmarks-browser-qa.cjs
+          REQUIRE_ALL=1 AUDIT_ARTIFACT="$RUNNER_TEMP/area-tap-coverage.json" PROTOTYPE_URL=http://127.0.0.1:8770/prototypes/area-tap.html node scripts/area-tap-coverage-browser-qa.cjs
