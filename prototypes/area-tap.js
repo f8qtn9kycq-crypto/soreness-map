@@ -22,7 +22,10 @@
     legs:['kneeOuter','kneeInner','kneeBelow','ankleOuter','ankleInner','hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
-  let zoomUpper=false;
+  let zoom=null, zoomOpen=false;
+  const zoomNames={zh:{open:'局部放大',close:'顯示全身',group:'放大部位',upper:'上半身',ribs:'側肋',knee:'膝',ankle:'踝',heel:'腳跟'},en:{open:'Zoom in',close:'Full body',group:'Zoom region',upper:'Upper body',ribs:'side ribs',knee:'knee',ankle:'ankle',heel:'heel'}};
+  const zoomFrames={F:{ribs:[240,450,215,220],knee:[260,1016,180,185],ankle:[276,1314,155,195]},B:{heel:[1100,1304,155,195]}};
+  const zoomName=({part,side})=>side?t(side)+zoomNames[lang][part]:zoomNames[lang][part];
   const selected=new Map(), strokes={F:[],B:[]};
   const laneLabels={zh:{outer:'外側',center:'中間',inner:'內側'},en:{outer:'outer',center:'middle',inner:'inner'}};
   const limbIds=new Set(['biceps','forearmF','shin','triceps','forearmE','calf']);
@@ -99,12 +102,38 @@
     repaintSelection(restoreFocus);
   }
   function syncMapZoom(){
-    const [x,y,w,h]=window.FREEHAND_ART.get(view).box;
-    const isUpper=zoomUpper&&mode==='area';
-    svg.setAttribute('viewBox',(isUpper?[x+w*.04,y+h*.11,w*.92,h*.50]:[x,y,w,h]).join(' '));
-    const button=$('map-zoom');
+    const whole=window.FREEHAND_ART.get(view).box;
+    const [x,y,w,h]=whole;
+    let box=whole;
+    if(mode==='area'&&zoom){
+      if(zoom.part==='upper') box=[x+w*.04,y+h*.11,w*.92,h*.50];
+      else {
+        const [center,cy,width,height]=zoomFrames[view][zoom.part];
+        const left=view==='F'?'R':'L', middle=view==='F'?320:1143;
+        const cx=zoom.side===left?center:2*middle-center;
+        box=[cx-width/2,cy-height/2,width,height];
+      }
+    }
+    svg.setAttribute('viewBox',box.join(' '));
+    const button=$('map-zoom'), options=$('zoom-options'), words=zoomNames[lang];
     button.hidden=mode!=='area';
-    button.textContent=lang==='zh'?(isUpper?'顯示全身':'放大上半身'):(isUpper?'Full body':'Zoom upper body');
+    button.textContent=zoom?words.close:words.open;
+    button.setAttribute('aria-controls',zoom?'map':'zoom-options');
+    if(zoom) button.removeAttribute('aria-expanded');
+    else button.setAttribute('aria-expanded',String(zoomOpen));
+    options.hidden=mode!=='area'||!zoomOpen||!!zoom;
+    options.setAttribute('aria-label',words.group);
+    options.replaceChildren();
+    if(options.hidden)return;
+    const targets=[{part:'upper'},...Object.keys(zoomFrames[view]).flatMap(part=>['L','R'].map(side=>({part,side})))];
+    for(const target of targets){
+      const option=node('button',zoomName(target),()=>{
+        zoom=target;zoomOpen=false;syncMapZoom();
+        say(words.group+'：'+zoomName(target));button.focus();
+      });
+      option.dataset.zoomSlice=target.part+(target.side?':'+target.side:'');
+      options.append(option);
+    }
   }
   function renderMap(){
     const art=window.FREEHAND_ART.get(view);
@@ -449,14 +478,22 @@
     feedback(mode==='draw'?t('brush'):'');renderMap();if(mode==='area')say('');
   }
   for(const b of document.querySelectorAll('button[data-mode],button[data-view]')) b.addEventListener('click',()=>{
+    if(zoom?.part!=='upper')zoom=null;
+    zoomOpen=false;
     if(b.dataset.mode){mode=b.dataset.mode;$('more').open=false;$('alternative').open=false;}else view=b.dataset.view;
     gesture=null;sync();
     if(b.dataset.mode)(mode==='draw'?$('back-to-tap'):$('views').querySelector('[aria-pressed="true"]')).focus();
   });
   $('map-zoom').addEventListener('click',()=>{
-    zoomUpper=!zoomUpper;
     gesture=null;$('candidates').hidden=true;feedback();
+    if(zoom){zoom=null;zoomOpen=false;say(zoomNames[lang].close);}
+    else zoomOpen=!zoomOpen;
     syncMapZoom();
+  });
+  $('views').parentElement.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||(!zoomOpen&&!zoom))return;
+    if(event.target!==$('map-zoom')&&!$('zoom-options').contains(event.target))return;
+    event.preventDefault();zoom=null;zoomOpen=false;syncMapZoom();$('map-zoom').focus();
   });
   $('language').addEventListener('click',()=>{lang=lang==='zh'?'en':'zh';sync();});
   sync();
