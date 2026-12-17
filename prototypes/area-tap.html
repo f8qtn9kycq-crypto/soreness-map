@@ -13,6 +13,20 @@
 #candidates.cue-docked{max-height:50dvh;overflow:auto;overscroll-behavior:contain}
 #head-notice.cue-docked{pointer-events:none}
 body:has(#candidates.cue-docked:not([hidden])) #head-notice.cue-docked{visibility:hidden}
+/* The preview has an explicit dark palette; light keeps its approved values. */
+@media (prefers-color-scheme: dark) {
+  :root{color-scheme:dark}
+  body{background:#171c19;color:#f1eae0}
+  .map{background:#202622}
+  #tip,.muted,.tools summary{color:#cbd8cb}
+  button,select,.remove{background:#2c3430;border-color:#728579;color:#f1eae0}
+  button[aria-pressed="true"]{background:#b2ddc8;border-color:#b2ddc8;color:#21322a}
+  button:focus-visible,select:focus-visible,summary:focus-visible{outline-color:#a6c8ff}
+  #map>path:first-of-type{fill:#a17360;stroke:#dfb299}
+  .selected-mark{stroke:#ffdcd0}
+  .draw-stroke{stroke:#ffdcd0;opacity:1}
+  #candidates.cue-docked,#head-notice.cue-docked{background:#242d27;border-color:#728579}
+}
 </style></head><body><main>
 <header class="row between"><div><p id="eyebrow" class="muted">互動預覽 · 不會儲存</p><h1 id="title">點選痠痛部位</h1></div><button type="button" id="language">EN</button></header>
 <div class="views" id="views" role="group" aria-label="人體方向"><button type="button" data-view="F" aria-pressed="true">正面</button><button type="button" data-view="B" aria-pressed="false">背面</button><button id="map-zoom" type="button" aria-controls="zoom-options" aria-expanded="false">局部放大</button></div>
