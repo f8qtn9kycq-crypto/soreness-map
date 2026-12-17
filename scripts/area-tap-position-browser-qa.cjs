@@ -111,6 +111,33 @@ const evidence=[];
    assert.equal(await shape.getAttribute('aria-selected'),'false');assert.equal(await svg.locator('.selected-mark').count(),0);
   }
  }
+ // Distinct shoulder landmarks must no longer all map to upper shoulder.
+ const shoulderTargets={
+   F:{left:'R',axis:320,points:[['traps',216,298],['jShoulder',184,324],['deltoid',182,348]]},
+   B:{left:'L',axis:1143,points:[['traps',1040,303],['jShoulder',1004,325],['rearDelt',1013,352]]}
+ };
+ for(const [v,t] of Object.entries(shoulderTargets)){
+   await page.locator('[data-view='+v+']').click();
+   for(const side of ['R','L'])for(const [id,x,y] of t.points){
+     const point=x=>side===t.left?x:2*t.axis-x;
+     const key=[v,side,id,'whole'].join(':');
+     let stable;
+     for(const [dx,dy] of [[0,0],[-4,-3],[4,3]]){
+       await tap(point(x+dx),y+dy);
+       assert(!(await page.locator('#candidates').isVisible()),'clear shoulder center must select directly '+key);
+       const mark=svg.locator('.selected-mark');assert.equal(await mark.count(),1,'one shoulder mark '+key);
+       assert.equal(await mark.getAttribute('data-mark'),key);
+       const d=await mark.getAttribute('d');
+       if(stable)assert.equal(d,stable);
+       stable=d;
+       assert(await mark.evaluate((el,key)=>{
+         const root=el.ownerSVGElement,body=root.querySelector(':scope > path'),zone=root.querySelector('[data-zone="'+key+'"]'),l=el.getTotalLength();
+         return l>=12&&Array.from({length:21},(_,i)=>el.getPointAtLength(l*i/20)).every(p=>body.isPointInFill(p)&&zone.isPointInFill(p));
+       },key),'stable shoulder mark inside selected region '+key);
+       await tap(point(x),y);assert.equal(await mark.count(),0);
+     }
+   }
+ }
  // Whole-region thigh taps use three distinct zones on the figure itself.
  const thighTargets={
    F:{x:[217,248,283],y:817,center:320,screenLeft:'R',middle:'quads'},
@@ -318,7 +345,7 @@ const evidence=[];
  await page.getByRole('button',{name:'Back to tapping'}).click();
  assert.equal(await svg.getAttribute('data-mode'),'area');
  assert.equal(await storage(),store);
- console.log(engine.name(),width,height,'PASS','16 fixed locations, 36 direct thigh taps, 12 direct knee taps, 12 boundary taps, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
+ console.log(engine.name(),width,height,'PASS','16 fixed locations, 36 direct shoulder taps, 36 direct thigh taps, 12 direct knee taps, 12 boundary taps, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
  await page.close();
  }}finally{await b.close();}
  }

@@ -134,14 +134,26 @@
         thighSurface:true
       }));
     }
-    const surface=['R','L'].flatMap(side=>[...thighLocations(side),...(view==='F' ? [
-      location(side,'traps',null,[[150,265],[284,249],[292,316],[226,342],[151,359]]),
+    // Disjoint shoulder surface landmarks share their polygon edges.
+    // Shape labels are felt locations, not diagnoses or internal anatomy.
+    function shoulderLocations(side) {
+      const positions=view==='F'?[
+        ['traps',[[150,265],[284,249],[292,316],[226,328],[202,321],[183,308],[155,306]]],
+        ['jShoulder',[[155,306],[183,308],[202,321],[196,337],[173,340],[151,331]]],
+        ['deltoid',[[151,331],[173,340],[196,337],[217,343],[212,354],[174,364],[150,356]]]
+      ]:[
+        ['traps',[[979,269],[1113,246],[1124,316],[1051,337],[1033,326],[1011,309],[975,307]]],
+        ['jShoulder',[[975,307],[1011,309],[1033,326],[1020,338],[994,338],[972,329]]],
+        ['rearDelt',[[972,329],[994,338],[1020,338],[1033,326],[1051,337],[1040,356],[1013,369],[975,370]]]
+      ];
+      return positions.map(([id,points])=>({...location(side,id,null,points),shoulderSurface:true}));
+    }
+    const surface=['R','L'].flatMap(side=>[...thighLocations(side),...shoulderLocations(side),...(view==='F' ? [
       location(side,'chest','outer',[[209,350],[270,338],[270,440],[202,434]]),
       location(side,'chest','inner',[[270,338],[320,336],[320,438],[270,440]]),
       location(side,'forearmF',null,[[115,516],[178,516],[158,570],[121,643],[65,643],[99,557]]),
       location(side,'shin',null,[[210,1065],[320,1065],[320,1305],[233,1305]])
     ] : [
-      location(side,'traps',null,[[979,269],[1113,246],[1124,316],[1051,360],[975,370]]),
       // Keep rear-arm and rear-leg rails on continuous surface lanes, not
       // disconnected interior detail paths. Elbow/wrist/knee/ankle remain separate.
       location(side,'triceps',null,[[978,392],[1040,392],[1040,426],[1037,464],[962,464],[965,420]]),
@@ -151,7 +163,7 @@
     // Keep the detailed locations available through the optional list. The
     // new broad areas take precedence on the figure and never ask a user to
     // distinguish anatomy just to select a place near a surface landmark.
-    const replaced=new Set(['traps','chest','adductors','itBand','quads','hamstrings',...(view==='F'?['forearmF','shin']:['triceps','forearmE','calf'])]);
+    const replaced=new Set(['traps','jShoulder','deltoid','rearDelt','chest','adductors','itBand','quads','hamstrings',...(view==='F'?['forearmF','shin']:['triceps','forearmE','calf'])]);
     const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id));
     for(const r of [...regionShapes,...surface]){
       const shape=make('path',{d:r.path,class:'selection','data-zone':key(r),'data-surface':String(!!r.surface)});
@@ -183,7 +195,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=(r.thighSurface||r.id==='jKnee')?null:p;
+    let at=(r.thighSurface||r.shoulderSurface||r.id==='jKnee')?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -274,13 +286,15 @@
     const thighs=hits.filter(({r})=>r.thighSurface);
     const thighJoints=thighs.length?hits.filter(({r})=>r.id==='jHip'||r.id==='jKnee'):[];
     if(thighs.length===1&&!thighJoints.length){selectHit(thighs[0],p);return;}
+    const shoulders=hits.filter(({r})=>r.shoulderSurface);
+    if(shoulders.length===1){selectHit(shoulders[0],p);return;}
     const surfaceHit=hits.find(({r})=>r.surface);
     const directLimb=hits.find(({r})=>railHitIds.has(r.id));
     // Surface labels remain direct, except at the forearm joint transitions.
     // Those overlaps need a choice before either the wrist/elbow or forearm is marked.
     const armSurface=surfaceHit&&['forearmF','forearmE'].includes(surfaceHit.r.id);
     const sharedJoints=armSurface?hits.filter(({r})=>r.id==='jWrist'||r.id==='jElbow'):[];
-    const direct=thighs.length?[...thighs,...thighJoints]:surfaceHit?[surfaceHit,...sharedJoints]:hits;
+    const direct=shoulders.length?shoulders:thighs.length?[...thighs,...thighJoints]:surfaceHit?[surfaceHit,...sharedJoints]:hits;
     const matrix=svg.getScreenCTM(), near=[];
     const unit=matrix?1/Math.hypot(matrix.a,matrix.b):0;
     const isForearm=({r})=>r.id==='forearmF'||r.id==='forearmE';
