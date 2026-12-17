@@ -32,6 +32,16 @@ const fixtures={
      for(const [key,x,y] of points){
       await tap(x,y);
       const got=await mark.evaluateAll(es=>es.map(e=>e.dataset.mark));
+      if(key.includes(':head:')){
+       const region=svg.locator('[data-zone="'+key+'"]');
+       assert.equal(await region.getAttribute('aria-selected'),'true');
+       assert.equal(got.length,0,'head must not draw a mark');
+       assert.match(await page.locator('#selected button.remove').textContent(),/頭部|head/i);
+       await tap(x,y);
+       assert.equal(await region.getAttribute('aria-selected'),'false');
+       assert.equal(await mark.count(),0);
+       continue;
+      }
       if(got.length!==1||got[0]!==key)throw Error(JSON.stringify({engine:engine.name(),enlarged,key,x,y,got,status:await page.locator('#status').textContent()}));
       if(key.includes(':traps:')){
        const visual=await mark.evaluate((line,key)=>{
@@ -55,3 +65,4 @@ const fixtures={
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

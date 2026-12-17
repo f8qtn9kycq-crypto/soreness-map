@@ -26,11 +26,12 @@ const url=process.env.PROTOTYPE_URL||pathToFileURL(require('node:path').resolve(
        oldFeedback.hidden=true;
        svg.dispatchEvent(new PointerEvent('pointerdown',init));svg.dispatchEvent(new PointerEvent('pointerup',init));
        const marks=svg.querySelectorAll('.selected-mark'),options=document.querySelector('#candidates'), feedback=document.querySelector('#feedback');
-       const outcome=marks.length?'marked':!options.hidden&&options.querySelector('button')?'choice':!feedback.hidden?'help':'silent';
+       const selectedOnly=svg.querySelector('.selection[aria-selected="true"][data-zone*=":head:"]');
+       const outcome=marks.length?'marked':selectedOnly?'selectedOnly':!options.hidden&&options.querySelector('button')?'choice':!feedback.hidden?'help':'silent';
        document.querySelector('#selected button.remove')?.click();
        return outcome;
       }
-      const gapPoints=[];const tally={marked:0,choice:0,help:0,silent:0};const head={marked:0,choice:0,help:0,silent:0};const outside={marked:0,choice:0,help:0,silent:0};let id=1;
+      const gapPoints=[];const tally={marked:0,selectedOnly:0,choice:0,help:0,silent:0};const head={marked:0,selectedOnly:0,choice:0,help:0,silent:0};const outside={marked:0,selectedOnly:0,choice:0,help:0,silent:0};let id=1;
       for(let y=Math.ceil(min.y/17)*17+4;y<min.y+min.height;y+=17)for(let x=Math.ceil(min.x/17)*17+7;x<min.x+min.width;x+=17){
        const isBody=outline.isPointInFill(new DOMPoint(x,y));
        if(!isBody&&(id%9!==0)){id++;continue;}
@@ -44,8 +45,8 @@ const url=process.env.PROTOTYPE_URL||pathToFileURL(require('node:path').resolve(
      if(process.env.STRICT_GRID==='1'){
       const all=Object.values(r.tally).reduce((a,b)=>a+b,0);
       assert(r.tally.marked>0&&r.tally.silent===0,'inside touch did not respond');
-      assert((r.tally.marked+r.tally.choice)/all>=.98,'more than 2% of sampled body points do not reach any choice');
-      assert.equal(r.outside.marked,0,'outside tap selected a body area without confirmation');
+      assert((r.tally.marked+r.tally.selectedOnly+r.tally.choice)/all>=.98,'more than 2% of sampled body points do not reach any choice');
+      assert.equal(r.outside.marked+r.outside.selectedOnly,0,'outside tap selected a body area without confirmation');
       if(local)assert.equal(r.head.help,0,'head/neck has inside gaps with no option when zoomed');
      }
      if(local)await zoom.press('Escape');
@@ -54,3 +55,4 @@ const url=process.env.PROTOTYPE_URL||pathToFileURL(require('node:path').resolve(
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

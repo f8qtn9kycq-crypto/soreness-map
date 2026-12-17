@@ -21,7 +21,8 @@ async function run([engine,width,height]){
   const pos=async(x,y)=>svg.evaluate((el,[x,y])=>{
    const q=new DOMPoint(x,y).matrixTransform(el.getScreenCTM());return [q.x,q.y];
   },[x,y]);
-  const snapshot=async()=>({mark:await marks.evaluateAll(e=>e.map(n=>n.dataset.mark)),choices:await options.isVisible()?await options.locator('button').allTextContents():[]});
+  const selectedHead=svg.locator('.selection[aria-selected="true"][data-zone*=":head:"]');
+  const snapshot=async()=>({mark:[...await marks.evaluateAll(e=>e.map(n=>n.dataset.mark)),...await selectedHead.evaluateAll(e=>e.map(n=>n.dataset.zone))],choices:await options.isVisible()?await options.locator('button').allTextContents():[]});
   const remove=async()=>{const button=page.locator('#selected button.remove');for(let n=0;n<8&&await button.count();n++)await button.first().click();};
   const tap=async(x,y)=>{await svg.scrollIntoViewIfNeeded();await page.touchscreen.tap(...await pos(x,y));return snapshot();};
   const touchStorage=await page.evaluate(()=>JSON.stringify(localStorage));
@@ -171,3 +172,4 @@ Promise.all(models.map(run)).then(out=>{
   }
  }
 }).catch(e=>{console.error(e);process.exitCode=1});
+

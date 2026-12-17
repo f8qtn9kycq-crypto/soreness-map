@@ -9,12 +9,17 @@
 #feedback:not([hidden]),#candidates:not([hidden]){margin:4px 0}#back-to-tap:not([hidden]){margin:4px 0}
 #tip{margin:2px 0;color:#475951;font-size:.875rem}
 #limit{margin:4px 0;font-size:.8rem}
+#candidates.cue-docked,#head-notice.cue-docked{position:fixed;z-index:2;inset-inline:12px;bottom:max(12px,env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:34rem;margin:0 auto;padding:8px;background:#fffcf4;border:1px solid #bdccc0;border-radius:12px;box-shadow:0 2px 9px #173b332b}
+#candidates.cue-docked{max-height:50dvh;overflow:auto;overscroll-behavior:contain}
+#head-notice.cue-docked{pointer-events:none}
+body:has(#candidates.cue-docked:not([hidden])) #head-notice.cue-docked{visibility:hidden}
 </style></head><body><main>
 <header class="row between"><div><p id="eyebrow" class="muted">互動預覽 · 不會儲存</p><h1 id="title">點選痠痛部位</h1></div><button type="button" id="language">EN</button></header>
 <div class="views" id="views" role="group" aria-label="人體方向"><button type="button" data-view="F" aria-pressed="true">正面</button><button type="button" data-view="B" aria-pressed="false">背面</button><button id="map-zoom" type="button" aria-controls="zoom-options" aria-expanded="false">局部放大</button></div>
 <div id="zoom-options" class="row" role="group" aria-label="放大部位" hidden></div>
 <svg xmlns="http://www.w3.org/2000/svg" id="map" class="map" data-mode="area" role="img" aria-label="正面人體示意"></svg>
 <p id="status" class="sr-only" role="status"></p>
+<p id="head-notice" class="muted" hidden></p>
 <p id="tip">點一下你覺得痠痛的位置。</p>
 <p id="feedback" class="muted" hidden></p>
 <div id="candidates" class="row" hidden></div>

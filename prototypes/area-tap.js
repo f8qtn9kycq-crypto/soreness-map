@@ -6,8 +6,8 @@
     zh:{eyebrow:'互動預覽 · 不會儲存',title:'點選痠痛部位',area:'點選部位',draw:'手繪',F:'正面',B:'背面',tip:'點一下人體，即可選取整塊。',brush:'用手指畫出範圍；不會儲存。',outside:'這裡沒有可選部位。',pick:'這裡有重疊部位，請選一個。',picker:'選擇部位',alternate:'也可用部位清單',map:'人體示意',removed:'已取消',removeLabel:'移除',drawn:'已標出手繪範圍。',clear:'清除手繪',limit:'此圖只記錄感覺的位置，不辨識肌肉傷病，也不會讀取或儲存任何紀錄。',R:'右',L:'左',traps:'肩上方',adductors:'大腿內側',itBand:'大腿外側',inner:'胸內側（靠胸骨）',outer:'胸外側（靠手臂）'},
     en:{eyebrow:'Interactive preview · nothing is saved',title:'Select a sore area',area:'Tap an area',draw:'Draw',F:'Front',B:'Back',tip:'Tap once to select an entire area.',brush:'Draw a range with one finger. Nothing is saved.',outside:'No selectable area here.',pick:'These areas overlap. Pick one.',picker:'Choose an area',alternate:'Choose from a list',map:'body diagram',removed:'Removed',removeLabel:'Remove',drawn:'Drawing marked.',clear:'Clear drawing',limit:'This diagram logs where you feel discomfort. It does not identify an injury, and no records are read or saved.',R:'Right ',L:'Left ',traps:'upper shoulder',adductors:'inner thigh',itBand:'outer thigh',inner:'inner chest (near sternum)',outer:'outer chest (near arm)'}
   };
-  Object.assign(labels.zh,{insideGap:'這裡還沒有可直接選的區域。可試局部放大，或用清單選。',tip:'點一下你覺得痠痛的位置。',alternate:'用清單選',more:'更多',area:'回到點選',draw:'手繪範圍',limit:'只標記感覺的位置，不辨識肌肉傷病。',inner:'胸內側',outer:'胸外側',directions:'人體方向',headArms:'肩頸與手臂',torso:'胸腹與背部',legs:'髖腿與腳',other:'其他部位',summary:n=>'已選 '+n+' 處'});
-  Object.assign(labels.en,{insideGap:'No direct region here. Try zooming in or choosing from the list.',tip:'Tap where you feel sore.',alternate:'Choose from a list',more:'More',area:'Back to tapping',draw:'Draw an area',limit:'Marks where you feel sore, not a muscle injury.',inner:'inner chest',outer:'outer chest',directions:'Body view',headArms:'Neck, shoulders and arms',torso:'Chest, belly and back',legs:'Hips, legs and feet',other:'Other areas',summary:n=>n+' areas selected'});
+  Object.assign(labels.zh,{insideGap:'這裡還沒有可直接選的區域。可試局部放大，或用清單選。',tip:'點一下你覺得痠痛的位置。',alternate:'用清單選',more:'更多',area:'回到點選',draw:'手繪範圍',limit:'只標記感覺的位置，不辨識肌肉傷病。',inner:'胸內側（靠正中）',outer:'胸外側',directions:'人體方向',headArms:'肩頸與手臂',torso:'胸腹與背部',legs:'髖腿與腳',other:'其他部位',summary:n=>'已選 '+n+' 處'});
+  Object.assign(labels.en,{insideGap:'No direct region here. Try zooming in or choosing from the list.',tip:'Tap where you feel sore.',alternate:'Choose from a list',more:'More',area:'Back to tapping',draw:'Draw an area',limit:'Marks where you feel sore, not a muscle injury.',inner:'inner chest (near center)',outer:'outer chest',directions:'Body view',headArms:'Neck, shoulders and arms',torso:'Chest, belly and back',legs:'Hips, legs and feet',other:'Other areas',summary:n=>n+' areas selected'});
   const plain={
     scm:['頸前側','front of neck'],deltoid:['肩外側','outer shoulder'],rearDelt:['肩後側（三角肌後側）','back of shoulder (rear deltoid area)'],rotator:['肩胛外側','outer shoulder blade'],
     biceps:['上臂前側','front of upper arm'],triceps:['上臂後側','back of upper arm'],forearmF:['前臂掌側','palm side of forearm'],forearmE:['前臂背側','back of forearm'],
@@ -44,7 +44,7 @@
     jNeck:[.18,1,14], jShoulder:[.2,-1,13], jElbow:[1,.4,12], jWrist:[1,.45,10], jHand:[.55,-1,9],
     kneeOuter:[.1,1,9], kneeInner:[.1,1,12], kneeBelow:[1,.1,13], ankleOuter:[.08,1,12], ankleInner:[.08,1,12],
     jHip:[1,.55,13], jKnee:[1,0,13], jAnkle:[1,.1,10], jFoot:[.55,-1,11],
-    head:[1,0,34], neckBase:[0,1,26], sternum:[0,1,26], jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
+    neckBase:[0,1,26], sternum:[0,1,26], jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
   });
   const t=k=>labels[lang][k];
   const name=r=>(r.side==='C'?'':t(r.side))+(r.surfaceLabel?.[lang==='zh'?0:1]||t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id)+(r.lane?(lang==='zh'?' · ':' — ')+laneLabels[lang][r.lane]:'');
@@ -63,10 +63,18 @@
     if(action){item.type='button';item.addEventListener('click',action);}
     return item;
   }
+  function fitCue(el){
+    el.classList.remove('cue-docked');
+    if(el.hidden)return;
+    const box=el.getBoundingClientRect(), viewport=window.visualViewport;
+    const bottom=viewport?viewport.offsetTop+viewport.height:window.innerHeight;
+    if(box.top<0||box.bottom>bottom-8)el.classList.add('cue-docked');
+  }
+  window.addEventListener('resize',()=>{fitCue($('candidates'));fitCue($('head-notice'));});
   let expanded=false;
   function repaintSelection(restoreFocus=false){
     for(const {r,shape} of pathList) shape.setAttribute('aria-selected',String([...selected.values()].some(item=>key(item)===key(r))));
-    selectionLayer.replaceChildren(...[...selected.values()].filter(r=>r.view===view).map(r=>make('path',{
+    selectionLayer.replaceChildren(...[...selected.values()].filter(r=>r.view===view&&r.mark).map(r=>make('path',{
       class:'selected-mark',d:r.mark,'data-mark':selectionKey(r)
     })));
     const root=$('selected'), items=[...selected.values()];
@@ -88,11 +96,17 @@
     }
     if(strokes[view].length && mode==='draw') root.append(node('button',t('clear'),()=>{strokes[view]=[];renderMap();say(t('brush'));$('back-to-tap').focus();}));
     if(restoreFocus)(disclosure||root.querySelector('button')||$('views').querySelector('[aria-pressed="true"]')).focus();
+    const head=[...selected.values()].find(r=>r.view===view&&r.id==='head');
+    const notice=$('head-notice');
+    notice.hidden=!head||mode!=='area';
+    notice.textContent=head?(lang==='zh'?'已選：':'Selected: ')+name(head):'';
+    fitCue(notice);
     $('tip').hidden=selected.size>0||mode==='draw'||!$('feedback').hidden;
   }
   function feedback(message=''){
     const el=$('feedback');el.textContent=message;el.hidden=!message;
     $('tip').hidden=selected.size>0||mode==='draw'||!!message;
+    fitCue($('candidates'));
     if(message)say(message);
   }
   function toggle(r, restoreFocus=false) {
@@ -189,7 +203,7 @@
     function torsoLocations(side) {
       const specs=view==='F'?[
         [[[342,208,247,270,304],[388,210,247,272,304],[412,220,247,272,304],[440,215,247,270,304]],
-         [['chest','outer','胸外側','outer chest'],['chest','center','胸中間','middle chest'],['chest','inner','胸內側','inner chest']]],
+         [['chest','outer','胸外側','outer chest'],['chest','center','胸中間','middle chest'],['chest','inner','胸內側（靠正中）','inner chest (near center)']]],
         [[[446,219,251,283,320],[523,228,255,284,320],[590,223,252,283,320]],
          [['obliques',null,'腹外側','outer abdomen'],['abs',null,'腹中間','middle abdomen'],['abs','inner','腹內側','inner abdomen']]],
         [[[603,211,246,281,320],[660,190,233,274,320],[725,168,224,268,320]],
@@ -257,7 +271,7 @@
     surface.push(centerPatch('neckBase',[[269,4],[287,5],[303,6],[307,27],[315,28],[323,25],[338,21]],['頸肩正中（脖子下方）','center below the neck']));
     if(view==='F'){
       const center=location('C','sternum',null,[[304,342],[336,342],[336,440],[304,440]]);
-      surface.push({...center,midlineSurface:true,surfaceLabel:['胸骨（正中）','sternum (center)']});
+      surface.push({...center,midlineSurface:true,surfaceLabel:['胸口正中（胸骨）','chest center (sternum)']});
     }
     const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id));
     for(const r of [...regionShapes,...surface]){
@@ -288,6 +302,8 @@
     })));
   }
   function selectionAt({r,shape},p){
+    // Keep the head selectable via text, without placing a mark on the artwork.
+    if(r.id==='head')return {...r,mark:null};
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
     let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.midlineSurface||r.headNeckSurface||r.lateralSurface||r.jointSurround||r.id==='achilles'||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
@@ -311,10 +327,10 @@
       const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:'center'});
       return rail?{...r,mark:path(rail.samples)}:null;
     }
-    if(r.shoulderSurface||r.id==='head'){
+    if(r.shoulderSurface){
       // Trace an inset from the painted silhouette within this exact region.
       // The tops run across; the outer shoulder follows the side downward.
-      const across=r.id==='traps'||r.id==='head', start=across?box.x:box.y;
+      const across=r.id==='traps', start=across?box.x:box.y;
       const span=across?box.width:box.height, minor=across?box.y:box.x, sweep=across?box.height:box.width;
       let run=[], best=[];
       const retain=()=>{if(run.length>best.length)best=run;run=[];};
@@ -324,8 +340,10 @@
         for(let i=1;i<steps;i++)if(!inside(from[0]+dx*i/steps,from[1]+dy*i/steps))return false;
         return true;
       };
-      const inset=across?3:7;
-      for(let major=start+inset;major<=start+span-inset;major+=2){
+      const outerShoulder=r.id==='deltoid'||r.id==='rearDelt';
+      const inset=across||outerShoulder?3:7;
+      const step=outerShoulder?1:2;
+      for(let major=start+inset;major<=start+span-inset;major+=step){
         // Stop the shoulder rail before it turns inward onto the neck.
         if(r.id==='traps'&&Math.abs(major-(r.view==='F'?320:1143))<48){retain();continue;}
         const row=[];
@@ -335,7 +353,7 @@
           else if(row.length)break;
         }
         if(row.length<6){retain();continue;}
-        const fraction=r.id==='head'?.27:.29;
+        const fraction=.29;
         const pt=toPoint(major,row[Math.max(2,Math.floor(row.length*fraction))]);
         if(run.length){
           const prev=run.at(-1);
@@ -373,7 +391,7 @@
     if(lane?.samples?.length>2)return {...r,lane:lane.side,mark:path(lane.samples)};
     const profile=markDirection[r.id];
     if(!profile)return null;
-    const [vx,vy,limit]=r.torsoSurface&&r.id==='chest'?[3,-1.2,27]:profile, norm=Math.hypot(vx,vy);
+    const [vx,vy,limit]=r.torsoSurface&&r.id==='chest'?[.9,-2.8,19]:profile, norm=Math.hypot(vx,vy);
     const ux=vx*(sideLeft?1:-1)/norm, uy=vy/norm;
     const atLane=lane?.samples?.[0];
     const x=atLane? atLane[0]+.1 : at.x, y=atLane?atLane[1]:at.y;
@@ -436,7 +454,31 @@
       // outside the silhouette until the user confirms the nearby option.
       const transform=svg.getScreenCTM(), nearby=new Map();
       const unit=transform?1/Math.hypot(transform.a,transform.b):0;
-      if(unit)for(const direction of [-1,1]){
+      // Foot landmarks are especially narrow at full-body scale. A near miss
+      // may offer a confirmed selection, but never marks from outside the art.
+      const nearTapIds=new Set(['achilles','jAnkle','ankleInner','ankleOuter','lateralRibs']);
+      if(unit){
+        const targets=pathList.filter(({r,shape})=>{
+          if(!nearTapIds.has(r.id))return false;
+          const b=shape.getBBox(),pad=(r.id==='lateralRibs'?2:6)*unit;
+          return p.x>=b.x-pad&&p.x<=b.x+b.width+pad&&p.y>=b.y-pad&&p.y<=b.y+b.height+pad;
+        });
+        let closest=Infinity;
+        const found=new Map();
+        if(targets.length)for(let px=1;px<=6&&px<=closest+1;px++){
+          for(let i=0;i<24;i++){
+            const angle=i*Math.PI/12,pt=pointAt(p.x+Math.cos(angle)*px*unit,p.y+Math.sin(angle)*px*unit);
+            if(!outline.isPointInFill(pt))continue;
+            for(const hit of targets){
+              if(found.has(key(hit.r))||(hit.r.id==='lateralRibs'&&px>2)||!hit.shape.isPointInFill(pt))continue;
+              const choice=selectionAt(hit,pt);
+              if(choice){found.set(key(hit.r),choice);closest=Math.min(closest,px);}
+            }
+          }
+        }
+        for(const [id,choice] of found)nearby.set(id,choice);
+      }
+      if(unit&&!nearby.size)for(const direction of [-1,1]){
         for(let distance=1;distance<=4;distance++){
           const pt=pointAt(p.x+direction*distance*unit,p.y);
           if(!outline.isPointInFill(pt))continue;
@@ -450,7 +492,8 @@
       }
       if(nearby.size){
         candidates.replaceChildren(...[...nearby.values()].map(choice=>node('button',name(choice),()=>toggle(choice,true))));
-        candidates.hidden=false;feedback(t('pick'));
+        candidates.hidden=false;feedback(nearby.size===1&&nearTapIds.has(nearby.values().next().value.id)
+          ? (lang==='zh'?'要選這個部位嗎？':'Select this nearby area?') : t('pick'));
       }else feedback(t('outside'));
       return;
     }
@@ -484,11 +527,66 @@
     if(heelCore){selectHit(heelCore,p);return;}
 
 
+    if(view==='F'&&tapMatrix&&p.y>=968&&p.y<=1068){
+      const side=p.x<320?'R':'L';
+      const forSide=id=>pathList.find(hit=>hit.r.id===id&&hit.r.side===side);
+      const visible=(hit,pt)=>hit?.shape.isPointInFill(pt)&&outline.isPointInFill(pt);
+      const offer=(a,b)=>{
+        candidates.replaceChildren(...[a,b].map(hit=>node('button',name(hit.r),()=>selectHit(hit,null,true))));
+        candidates.hidden=false;feedback(t('pick'));
+      };
+      const outer=forSide('kneeOuter'),joint=forSide('jKnee');
+      if(outer&&joint&&visible(joint,p)&&p.y<=990){
+        const inOuter=visible(outer,p), radius=1.2/Math.hypot(tapMatrix.a,tapMatrix.b);
+        const alongEdge=Array.from({length:16},(_,i)=>{
+          const angle=i*Math.PI/8,pt=pointAt(p.x+radius*Math.cos(angle),p.y+radius*Math.sin(angle));
+          return visible(joint,pt)&&Boolean(visible(outer,pt))!==Boolean(inOuter);
+        }).some(Boolean);
+        if(alongEdge){offer(outer,joint);return;}
+      }
+      const below=forSide('kneeBelow'),shin=forSide('shin');
+      if(below&&shin&&p.y>=1054){
+        // Narrow fixed artwork band between the two drawn areas. Points in
+        // either clear core keep their existing direct behavior.
+        const upper=pointAt(p.x,p.y-11),lower=pointAt(p.x,p.y+11);
+        if(visible(below,upper)&&visible(shin,lower)){offer(below,shin);return;}
+      }
+    }
     const jointSurround=hits.find(({r})=>r.jointSurround);
     if(jointSurround){selectHit(jointSurround,p);return;}
 
     const midline=hits.find(({r})=>r.midlineSurface);
+    if(view==='F'&&tapMatrix&&p.y>=348&&p.y<=434){
+      const relative=p.x-320, edge=relative<0?304:336;
+      if(Math.abs(p.x-edge)<=Math.max(2.2,1.4/Math.hypot(tapMatrix.a,tapMatrix.b))){
+        const side=relative<0?'R':'L';
+        const sternum=pathList.find(h=>h.r.id==='sternum');
+        const inner=pathList.find(h=>h.r.id==='chest'&&h.r.zone==='inner'&&h.r.side===side);
+        if(sternum&&inner&&sternum.shape.isPointInFill(pointAt(edge+(relative<0?4:-4),p.y))
+          &&inner.shape.isPointInFill(pointAt(edge+(relative<0?-4:4),p.y))){
+          candidates.replaceChildren(...[sternum,inner].map(hit=>node('button',name(hit.r),()=>selectHit(hit,null,true))));
+          candidates.hidden=false;feedback(t('pick'));return;
+        }
+      }
+    }
     if(midline&&Math.abs(p.x-320)<16){selectHit(midline,p);return;}
+    const hipEdge=view==='F'?725:737, thighEdge=view==='F'?726:740;
+    if(tapMatrix&&Math.abs(p.y-(hipEdge+thighEdge)/2)<10){
+      const margin=1.6/Math.hypot(tapMatrix.a,tapMatrix.b);
+      if(p.y>=hipEdge-margin&&p.y<=thighEdge+margin){
+        const side=view==='F'?(p.x<320?'R':'L'):(p.x<1143?'L':'R');
+        const findOuter=(id,y)=>{
+          const pt=pointAt(p.x,y);
+          return outline.isPointInFill(pt)&&pathList.find(hit=>hit.r.id===id&&hit.r.side===side&&hit.shape.isPointInFill(pt));
+        };
+        const hip=findOuter(view==='F'?'hipSide':'gluteMed',hipEdge-4);
+        const thigh=findOuter('itBand',thighEdge+4);
+        if(hip&&thigh){
+          candidates.replaceChildren(...[hip,thigh].map(hit=>node('button',name(hit.r),()=>selectHit(hit,null,true))));
+          candidates.hidden=false;feedback(t('pick'));return;
+        }
+      }
+    }
     const thighs=hits.filter(({r})=>r.thighSurface);
     const thighJoints=thighs.length?hits.filter(({r})=>r.id==='jHip'||r.id==='jKnee'):[];
     if(thighs.length===1&&!thighJoints.length){selectHit(thighs[0],p);return;}
@@ -504,6 +602,46 @@
     const upperArm=torso.length?hits.filter(({r})=>r.id==='biceps'||r.id==='triceps'):[];
     if(upperArm.length===1&&!shoulders.length){selectHit(upperArm[0],p);return;}
 
+    const waistSeamTolerance=tapMatrix?1.1/Math.hypot(tapMatrix.a,tapMatrix.b):0;
+    if(view==='B'&&p.y>594-waistSeamTolerance&&p.y<602+waistSeamTolerance&&Math.abs(p.x-1143)>=14){
+      // This artwork has a real narrow gap between lower back and rear hip.
+      // Read the matching column immediately above and below, not an unrelated
+      // tall joint path that happens to overlap this otherwise blank strip.
+      const side=p.x<1143?'L':'R';
+      const waistIds=['backWaistSide','backWaistMiddle','erector'];
+      const hipIds=['gluteMed','gluteMax','hipBackInner'];
+      const at=(ids,y)=>{
+        const pt=pointAt(p.x,y);
+        if(!outline.isPointInFill(pt))return null;
+        return pathList.find(hit=>hit.r.side===side&&ids.includes(hit.r.id)&&hit.shape.isPointInFill(pt));
+      };
+      const waist=at(waistIds,592),hip=at(hipIds,604);
+      if(waist&&hip&&waistIds.indexOf(waist.r.id)===hipIds.indexOf(hip.r.id)){
+        candidates.replaceChildren(...[waist,hip].map(hit=>node('button',name(hit.r),()=>selectHit(hit,null,true))));
+        candidates.hidden=false;feedback(t('pick'));return;
+      }
+    }
+    if(view==='B'&&tapMatrix&&p.y>=347&&p.y<=465){
+      const side=p.x<1143?'L':'R';
+      const inset=1.7/Math.hypot(tapMatrix.a,tapMatrix.b);
+      const inside=(hit,pt)=>hit?.shape.isPointInFill(pt)&&outline.isPointInFill(pt);
+      const match=id=>pathList.find(hit=>hit.r.side===side&&hit.r.id===id);
+      const rhomboid=match('rhomboid'),gaohuang=match('gaohuang'),thoracic=match('jThoracic');
+      const offer=(pair,spineLabel=false)=>{
+        candidates.replaceChildren(...pair.map(hit=>node('button',
+          spineLabel&&hit.r.id==='jThoracic'?t(hit.r.side)+(lang==='zh'?'脊椎旁（上背）':'upper back beside the spine'):name(hit.r),
+          ()=>selectHit(hit,null,true))));
+        candidates.hidden=false;feedback(t('pick'));
+      };
+      if(Math.abs(p.y-419)<=inset&&inside(rhomboid,pointAt(p.x,419-inset))
+        &&inside(gaohuang,pointAt(p.x,419+inset))){
+        offer([rhomboid,gaohuang]);return;
+      }
+      const distance=Math.abs(p.x-1143), surface=torso.find(hit=>hit===rhomboid||hit===gaohuang);
+      if(surface&&distance>=10&&distance<=18&&inside(thoracic,p)){
+        offer([surface,thoracic],true);return;
+      }
+    }
     const spine=torso.length?hits.filter(({r,shape})=>{
       if(r.id==='jThoracic')return Math.abs(p.x-1143)<=18;
       if(r.id==='jLumbar'){
@@ -519,6 +657,27 @@
     if(spine.length===1&&spine[0].r.id!=='jSI'&&Math.abs(p.x-1143)<12){selectHit(spine[0],p);return;}
     if(torso.length===1&&!shoulders.length&&!thighs.length&&!spine.length){selectHit(torso[0],p);return;}
 
+    const outerShoulderId=view==='F'?'deltoid':'rearDelt';
+    const shoulderSeamHit=shoulders.find(({r})=>r.id===outerShoulderId||r.id==='jShoulder');
+    if(tapMatrix&&shoulderSeamHit){
+      const {r}=shoulderSeamHit;
+      const other=pathList.find(candidate=>candidate.r.shoulderSurface&&candidate.r.side===r.side
+        &&candidate.r.id===(r.id==='jShoulder'?outerShoulderId:'jShoulder'));
+      if(other){
+        // Only let the existing adjacent shoulder region compete, and only
+        // within 1.5 screen px of its real rendered boundary.
+        const radius=1.5/Math.hypot(tapMatrix.a,tapMatrix.b);
+        const reaches=other.shape.isPointInFill(p)||Array.from({length:16},(_,i)=>{
+          const angle=i*Math.PI/8,pt=pointAt(p.x+radius*Math.cos(angle),p.y+radius*Math.sin(angle));
+          return outline.isPointInFill(pt)&&other.shape.isPointInFill(pt);
+        }).some(Boolean);
+        if(reaches){
+          const options=[shoulderSeamHit,other].sort((a,b)=>Number(b.r.id==='jShoulder')-Number(a.r.id==='jShoulder'));
+          candidates.replaceChildren(...options.map(hit=>node('button',name(hit.r),()=>selectHit(hit,null,true))));
+          candidates.hidden=false;feedback(t('pick'));return;
+        }
+      }
+    }
     if(shoulders.length===1&&!torso.length){selectHit(shoulders[0],p);return;}
     const surfaceHit=hits.find(({r})=>r.surface);
     const directLimb=hits.find(({r})=>railHitIds.has(r.id));
@@ -637,3 +796,4 @@
   $('language').addEventListener('click',()=>{lang=lang==='zh'?'en':'zh';sync();});
   sync();
 })();
+
