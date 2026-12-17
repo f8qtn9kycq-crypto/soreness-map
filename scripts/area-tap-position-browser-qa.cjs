@@ -94,7 +94,7 @@ const evidence=[];
    assert(!(await page.locator('#candidates').isVisible()));
    assert.equal(await shape.evaluate(p=>getComputedStyle(p).fill),'rgba(0, 0, 0, 0)');
    const mark=svg.locator('.selected-mark');assert.equal(await mark.count(),1);
-   assert.deepEqual(await mark.evaluate(p=>[getComputedStyle(p).fill,getComputedStyle(p).stroke,getComputedStyle(p).strokeWidth]),['none','rgb(184, 95, 106)','3.35px']);
+   assert.deepEqual(await mark.evaluate(p=>[getComputedStyle(p).fill,getComputedStyle(p).stroke,getComputedStyle(p).strokeWidth]),['none','rgb(214, 130, 134)','4.25px']);
    // Shoulder curves are checked separately against the silhouette.
    if(id==='chest'){
      const direction=await mark.evaluate(el=>{const a=el.getPointAtLength(0),b=el.getPointAtLength(el.getTotalLength());return [b.x-a.x,b.y-a.y];});

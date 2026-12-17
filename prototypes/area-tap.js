@@ -252,7 +252,9 @@
     // Shape follows the real silhouette (including ears); the y=230 seam
     // separates head from the neck without changing the underlying artwork.
     surface.push(centerPatch('head',[[0,112],[230,112]],['頭部','head']));
-    surface.push(centerPatch('neckBase',[[230,8],[270,7],[305,5],[310,26],[320,25],[335,21]],['頸肩正中（脖子下方）','center below the neck']));
+    // The center patch starts under the neck; side-neck landmarks keep their
+    // original area and don't have to compete with another center target.
+    surface.push(centerPatch('neckBase',[[307,27],[315,28],[323,25],[338,21]],['頸肩正中（脖子下方）','center below the neck']));
     if(view==='F'){
       const center=location('C','sternum',null,[[304,342],[336,342],[336,440],[304,440]]);
       surface.push({...center,midlineSurface:true,surfaceLabel:['胸骨（正中）','sternum (center)']});
@@ -390,8 +392,10 @@
     return null;
   }
   function selectHit(hit,p,restoreFocus=false){
-    const candidate=selectionAt(hit,p);
-    if(candidate)toggle(candidate,restoreFocus);else feedback(t('outside'));
+    // A valid edge hit may not have room for a readable line at the exact
+    // pixel. In that case mark the same region at its verified interior.
+    const candidate=selectionAt(hit,p)||(p?selectionAt(hit,null):null);
+    if(candidate)toggle(candidate,restoreFocus);else feedback(t('insideGap'));
   }
   function point(event){
     const m=svg.getScreenCTM();if(!m)return null;
@@ -450,7 +454,12 @@
       }else feedback(t('outside'));
       return;
     }
-    const hits=pathList.filter(({shape})=>shape.isPointInFill(p));
+    let hits=pathList.filter(({shape})=>shape.isPointInFill(p));
+    // At the upper edge, avoid eating a side-neck tap that already hits the
+    // actual neck landmark. The clear lower center still selects directly.
+    if(p.y<319&&hits.some(({r})=>r.id==='scm'||r.id==='jNeck')){
+      hits=hits.filter(({r})=>r.id!=='neckBase');
+    }
     const headNeck=hits.find(({r})=>r.headNeckSurface);
     if(headNeck){selectHit(headNeck,p);return;}
     // Clear center of the visible joint wins before the forearm safety band.
@@ -563,7 +572,8 @@
     // Begin with the nearest visible candidates and don't jump an air gap.
     if(!options.length&&unit){
       const directions=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
-      for(const px of [2,4,6,8,10,12]){
+      const reach=p.y<338?16:12;
+      for(let px=2;px<=reach;px+=2){
         for(const [dx,dy] of directions){
           const x=dx*px*unit,y=dy*px*unit,pt=pointAt(p.x+x,p.y+y);
           if(![.35,.7,1].every(f=>outline.isPointInFill(pointAt(p.x+f*x,p.y+f*y))))continue;

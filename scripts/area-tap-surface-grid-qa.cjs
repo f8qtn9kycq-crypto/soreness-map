@@ -42,7 +42,9 @@ const url=process.env.PROTOTYPE_URL||pathToFileURL(require('node:path').resolve(
      });
      console.log(JSON.stringify({engine:engine.name(),view,local,...r}));
      if(process.env.STRICT_GRID==='1'){
+      const all=Object.values(r.tally).reduce((a,b)=>a+b,0);
       assert(r.tally.marked>0&&r.tally.silent===0,'inside touch did not respond');
+      assert((r.tally.marked+r.tally.choice)/all>=.98,'more than 2% of sampled body points do not reach any choice');
       assert.equal(r.outside.marked,0,'outside tap selected a body area without confirmation');
       if(local)assert.equal(r.head.help,0,'head/neck has inside gaps with no option when zoomed');
      }
