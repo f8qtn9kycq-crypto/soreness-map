@@ -4,8 +4,8 @@ const {pathToFileURL}=require('node:url');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const URL=process.env.PROTOTYPE_URL||pathToFileURL(require('node:path').resolve(__dirname,'../prototypes/area-tap.html')).href;
 const fixtures={
- F:{head:[320,139], neckBase:[320,325], neck:['F:R:jNeck:whole',306,256], shoulder:[216,298], left:[424,298], edge:[320,227]},
- B:{head:[1143,142], neckBase:[1143,326], neck:['B:L:jNeck:whole',1125,251], shoulder:[1040,303], left:[1246,303], edge:[1143,227]}
+ F:{head:[320,139], neckBase:[320,325], neckSeam:[320,284], neck:['F:R:jNeck:whole',306,256], shoulder:[216,298], left:[424,298], edge:[320,227]},
+ B:{head:[1143,142], neckBase:[1143,326], neckSeam:[1143,281], neck:['B:L:jNeck:whole',1125,251], shoulder:[1040,303], left:[1246,303], edge:[1143,227]}
 };
 (async()=>{
  for(const [engine,width,height] of [[chromium,412,915],[webkit,390,844]]){
@@ -26,7 +26,7 @@ const fixtures={
     for(const enlarged of [false,true]){
      if(enlarged){await zoom.click();await page.locator('[data-zoom-slice=neck]').click();}
      const points=[
-      [v+':C:head:whole',...fixture.head],[v+':C:head:whole',...fixture.edge],[v+':C:neckBase:whole',...fixture.neckBase],fixture.neck,
+      [v+':C:head:whole',...fixture.head],[v+':C:head:whole',...fixture.edge],[v+':C:neckBase:whole',...fixture.neckBase],[v+':C:neckBase:whole',...fixture.neckSeam],fixture.neck,
       [v+':'+(v==='F'?'R':'L')+':traps:whole',...fixture.shoulder],[v+':'+(v==='F'?'L':'R')+':traps:whole',...fixture.left]
      ];
      for(const [key,x,y] of points){
@@ -51,7 +51,7 @@ const fixtures={
      if(enlarged)await zoom.press('Escape');
     }
    }
-   console.log(JSON.stringify({engine:engine.name(),headCenterShoulder:24,curveCss:sizes}));
+   console.log(JSON.stringify({engine:engine.name(),headCenterShoulder:28,curveCss:sizes}));
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

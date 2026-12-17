@@ -254,7 +254,7 @@
     surface.push(centerPatch('head',[[0,112],[230,112]],['頭部','head']));
     // The center patch starts under the neck; side-neck landmarks keep their
     // original area and don't have to compete with another center target.
-    surface.push(centerPatch('neckBase',[[307,27],[315,28],[323,25],[338,21]],['頸肩正中（脖子下方）','center below the neck']));
+    surface.push(centerPatch('neckBase',[[269,4],[287,5],[303,6],[307,27],[315,28],[323,25],[338,21]],['頸肩正中（脖子下方）','center below the neck']));
     if(view==='F'){
       const center=location('C','sternum',null,[[304,342],[336,342],[336,440],[304,440]]);
       surface.push({...center,midlineSurface:true,surfaceLabel:['胸骨（正中）','sternum (center)']});
@@ -457,7 +457,9 @@
     let hits=pathList.filter(({shape})=>shape.isPointInFill(p));
     // At the upper edge, avoid eating a side-neck tap that already hits the
     // actual neck landmark. The clear lower center still selects directly.
-    if(p.y<319&&hits.some(({r})=>r.id==='scm'||r.id==='jNeck')){
+    const tapMatrix=svg.getScreenCTM();
+    const centerCore=Math.min(4,1.3/Math.hypot(tapMatrix?.a??1,tapMatrix?.b??0));
+    if(p.y<319&&Math.abs(p.x-(view==='F'?320:1143))>centerCore&&hits.some(({r})=>r.id==='scm'||r.id==='jNeck')){
       hits=hits.filter(({r})=>r.id!=='neckBase');
     }
     const headNeck=hits.find(({r})=>r.headNeckSurface);
