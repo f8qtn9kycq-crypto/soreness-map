@@ -367,6 +367,9 @@ const evidence=[];
      await page.locator('#alternative summary').click();
      const options=await page.locator('#picker option[value]').evaluateAll(xs=>xs.map(x=>x.value).filter(Boolean));
      assert(options.some(key=>key.includes(':jKnee:')),'joint coverage missing on '+v);
+     for(const added of v==='F'?['F:C:sternum:whole']:['B:L:gaohuang:whole','B:R:gaohuang:whole']){
+       assert.equal(options.filter(key=>key===added).length,1,'unique landmark '+added);
+     }
      for(const key of options){
        await page.locator('#picker').selectOption(key);
        const mark=svg.locator('.selected-mark');
@@ -382,7 +385,7 @@ const evidence=[];
      }
      await page.locator('#alternative summary').click();
    }
-   assert.equal(coverage,122,'full front/back location coverage');
+   assert.equal(coverage,125,'full front/back location coverage');
    for(const [v,side] of [['F','R'],['B','L']]){
      await page.locator('[data-view='+v+']').click();
      for(const [joint,name] of [['jElbow','肘'],['jWrist','腕'],['jKnee','膝'],['jAnkle','踝']]){

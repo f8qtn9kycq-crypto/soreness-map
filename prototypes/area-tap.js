@@ -9,22 +9,23 @@
   Object.assign(labels.zh,{tip:'點一下你覺得痠痛的位置。',alternate:'用清單選',more:'更多',area:'回到點選',draw:'手繪範圍',limit:'只標記感覺的位置，不辨識肌肉傷病。',inner:'胸內側',outer:'胸外側',directions:'人體方向',headArms:'肩頸與手臂',torso:'胸腹與背部',legs:'髖腿與腳',other:'其他部位',summary:n=>'已選 '+n+' 處'});
   Object.assign(labels.en,{tip:'Tap where you feel sore.',alternate:'Choose from a list',more:'More',area:'Back to tapping',draw:'Draw an area',limit:'Marks where you feel sore, not a muscle injury.',inner:'inner chest',outer:'outer chest',directions:'Body view',headArms:'Neck, shoulders and arms',torso:'Chest, belly and back',legs:'Hips, legs and feet',other:'Other areas',summary:n=>n+' areas selected'});
   const plain={
-    scm:['頸前側','front of neck'],deltoid:['肩外側','outer shoulder'],rearDelt:['肩後側','back of shoulder'],rotator:['肩胛外側','outer shoulder blade'],
+    scm:['頸前側','front of neck'],deltoid:['肩外側','outer shoulder'],rearDelt:['肩後側（三角肌後側）','back of shoulder (rear deltoid area)'],rotator:['肩胛外側','outer shoulder blade'],
     biceps:['上臂前側','front of upper arm'],triceps:['上臂後側','back of upper arm'],forearmF:['前臂掌側','palm side of forearm'],forearmE:['前臂背側','back of forearm'],
     lateralRibs:['腋下側肋（前鋸肌附近）','side ribs under the arm (near serratus anterior)'],
-    abs:['腹部前側','front of belly'],obliques:['腹部外側','side of belly'],rhomboid:['肩胛骨內側','inner shoulder blade'],lats:['背外側','outer back'],erector:['脊椎旁','beside spine'],
+    abs:['腹部前側','front of belly'],obliques:['腹部外側','side of belly'],rhomboid:['上背內側（菱形肌附近）','inner upper back (rhomboid area)'],gaohuang:['膏肓附近','inner shoulder blade, lower area'],lats:['背外側','outer back'],erector:['脊椎旁','beside spine'],
     hipFlexor:['髖前側','front of hip'],gluteMax:['臀部','buttock'],gluteMed:['髖外上側','upper outer hip'],quads:['大腿中間（前側）','middle thigh (front)'],hamstrings:['大腿中間（後側）','middle thigh (back)'],
-    shin:['小腿前側','shin'],calf:['小腿後側','calf'],achilles:['腳跟後方','back of heel']
+    jAnkle:['踝關節','ankle joint'],shin:['小腿前側','shin'],calf:['小腿後側','calf'],achilles:['腳跟後方','back of heel']
   };
   const zones={
     headArms:['scm','traps','deltoid','rearDelt','rotator','biceps','triceps','forearmF','forearmE'],
-    torso:['chest','lateralRibs','abs','obliques','rhomboid','lats','erector','backWaistSide','backWaistMiddle'],
-    legs:['kneeOuter','kneeInner','kneeBelow','ankleOuter','ankleInner','hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
+    torso:['chest','sternum','lateralRibs','abs','obliques','rhomboid','gaohuang','lats','erector','backWaistSide','backWaistMiddle'],
+    legs:['kneeOuter','kneeInner','kneeBelow','jAnkle','ankleOuter','ankleInner','hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
   let zoom=null, zoomOpen=false;
-  const zoomNames={zh:{open:'局部放大',close:'顯示全身',group:'放大部位',upper:'上半身',ribs:'側肋',knee:'膝',ankle:'踝',heel:'腳跟'},en:{open:'Zoom in',close:'Full body',group:'Zoom region',upper:'Upper body',ribs:'side ribs',knee:'knee',ankle:'ankle',heel:'heel'}};
+  const zoomNames={zh:{open:'局部放大',close:'顯示全身',group:'放大部位',upper:'上半身',neck:'肩頸',chest:'胸部',back:'上背',ribs:'側肋',knee:'膝',ankle:'踝',heel:'腳跟'},en:{open:'Zoom in',close:'Full body',group:'Zoom region',upper:'Upper body',neck:'Neck and shoulders',chest:'Chest',back:'Upper back',ribs:'side ribs',knee:'knee',ankle:'ankle',heel:'heel'}};
   const zoomFrames={F:{ribs:[240,450,215,220],knee:[260,1016,180,185],ankle:[276,1314,155,195]},B:{heel:[1100,1304,155,195]}};
+  const centerZoomFrames={F:{neck:[320,285,400,235],chest:[320,391,275,150]},B:{neck:[1143,285,400,235],back:[1143,418,275,145]}};
   const zoomName=({part,side})=>side?t(side)+zoomNames[lang][part]:zoomNames[lang][part];
   const selected=new Map(), strokes={F:[],B:[]};
   const laneLabels={zh:{outer:'外側',center:'中間',inner:'內側'},en:{outer:'outer',center:'middle',inner:'inner'}};
@@ -43,10 +44,10 @@
     jNeck:[.18,1,14], jShoulder:[.2,-1,13], jElbow:[1,.4,12], jWrist:[1,.45,10], jHand:[.55,-1,9],
     kneeOuter:[.1,1,9], kneeInner:[.1,1,12], kneeBelow:[1,.1,13], ankleOuter:[.08,1,12], ankleInner:[.08,1,12],
     jHip:[1,.55,13], jKnee:[1,0,13], jAnkle:[1,.1,10], jFoot:[.55,-1,11],
-    jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
+    sternum:[0,1,26], jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
   });
   const t=k=>labels[lang][k];
-  const name=r=>t(r.side)+(r.surfaceLabel?.[lang==='zh'?0:1]||t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id)+(r.lane?(lang==='zh'?' · ':' — ')+laneLabels[lang][r.lane]:'');
+  const name=r=>(r.side==='C'?'':t(r.side))+(r.surfaceLabel?.[lang==='zh'?0:1]||t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id)+(r.lane?(lang==='zh'?' · ':' — ')+laneLabels[lang][r.lane]:'');
   const selectionKey=r=>key(r)+(r.lane?':'+r.lane:'');
   const pointAt=(x,y)=>new DOMPoint(x,y);
   const key=r=>[r.view,r.side,r.id,r.zone||'whole'].join(':');
@@ -107,7 +108,10 @@
     let box=whole;
     if(mode==='area'&&zoom){
       if(zoom.part==='upper') box=[x+w*.04,y+h*.11,w*.92,h*.50];
-      else {
+      else if(!zoom.side){
+        const [cx,cy,width,height]=centerZoomFrames[view][zoom.part];
+        box=[cx-width/2,cy-height/2,width,height];
+      }else {
         const [center,cy,width,height]=zoomFrames[view][zoom.part];
         const left=view==='F'?'R':'L', middle=view==='F'?320:1143;
         const cx=zoom.side===left?center:2*middle-center;
@@ -125,7 +129,7 @@
     options.setAttribute('aria-label',words.group);
     options.replaceChildren();
     if(options.hidden)return;
-    const targets=[{part:'upper'},...Object.keys(zoomFrames[view]).flatMap(part=>['L','R'].map(side=>({part,side})))];
+    const targets=[{part:'upper'},...Object.keys(centerZoomFrames[view]).map(part=>({part})),...Object.keys(zoomFrames[view]).flatMap(part=>['L','R'].map(side=>({part,side})))];
     for(const target of targets){
       const option=node('button',zoomName(target),()=>{
         zoom=target;zoomOpen=false;syncMapZoom();
@@ -150,7 +154,7 @@
     // respects the person's actual side (their right is screen-left only in front).
     const horizontalCenter=view==='F'?320:1143;
     function location(side,id,zone,points){
-      const onScreenLeft=view==='F'?side==='R':side==='L';
+      const onScreenLeft=side==='C'||(view==='F'?side==='R':side==='L');
       const path=points.map(([x,y],i)=>(i?'L':'M')+(onScreenLeft?x:2*horizontalCenter-x)+' '+y).join(' ')+'Z';
       return {view,side,id,zone,path,surface:true};
     }
@@ -184,23 +188,30 @@
     // These are selectable felt locations, not individual anatomy.
     function torsoLocations(side) {
       const specs=view==='F'?[
-        [[[342,208,247,270,320],[388,210,247,272,320],[412,220,247,272,320],[440,215,247,270,320]],
+        [[[342,208,247,270,304],[388,210,247,272,304],[412,220,247,272,304],[440,215,247,270,304]],
          [['chest','outer','胸外側','outer chest'],['chest','center','胸中間','middle chest'],['chest','inner','胸內側','inner chest']]],
         [[[446,219,251,283,320],[523,228,255,284,320],[590,223,252,283,320]],
          [['obliques',null,'腹外側','outer abdomen'],['abs',null,'腹中間','middle abdomen'],['abs','inner','腹內側','inner abdomen']]],
         [[[603,211,246,281,320],[660,190,233,274,320],[725,168,224,268,320]],
          [['hipSide',null,'髖外側','outer hip'],['jHip',null,'髖中間','middle hip'],['hipFlexor',null,'髖內側','inner hip']]]
       ]:[
-        [[[347,1032,1063,1096,1143],[397,1038,1067,1100,1143],[414,1057,1069,1101,1143],[430,1052,1070,1103,1143],[447,1044,1070,1105,1143],[465,1038,1071,1108,1143]],
-         [['lats',null,'上背外側','outer upper back'],['rotator',null,'上背中間','middle upper back'],['rhomboid',null,'上背內側','inner upper back']]],
+        [[[347,1032,1063,1096,1143],[397,1038,1067,1100,1143],[414,1057,1069,1101,1143],[419,1055,1069,1102,1143],[430,1052,1070,1103,1143],[447,1044,1070,1105,1143],[465,1038,1071,1108,1143]],
+         [['lats',null,'上背外側','outer upper back'],['rotator',null,'上背中間','middle upper back'],['rhomboid',null,'上背內側（菱形肌附近）','inner upper back (rhomboid area)']]],
         [[[473,1036,1072,1110,1143],[535,1049,1078,1110,1143],[594,1044,1075,1110,1143]],
          [['backWaistSide',null,'腰背外側','outer lower back'],['backWaistMiddle',null,'腰背中間','middle lower back'],['erector',null,'腰背內側','inner lower back']]],
         [[[602,1038,1070,1107,1143],[669,1007,1053,1098,1143],[737,990,1043,1093,1143]],
          [['gluteMed',null,'後髖外側','outer back hip'],['gluteMax',null,'後髖中間','middle back hip'],['hipBackInner',null,'後髖內側','inner back hip']]]
       ];
-      return specs.flatMap(([rows,ids])=>ids.map(([id,zone,zh,en],i)=>{
-        const pts=[...rows.map(row=>[row[i+1],row[0]]),...[...rows].reverse().map(row=>[row[i+2],row[0]])];
-        return {...location(side,id,zone,pts),torsoSurface:true,surfaceLabel:[zh,en]};
+      return specs.flatMap(([rows,ids])=>ids.flatMap(([id,zone,zh,en],i)=>{
+        const makeBand=(key,bands,label)=>{
+          const pts=[...bands.map(row=>[row[i+1],row[0]]),...[...bands].reverse().map(row=>[row[i+2],row[0]])];
+          return {...location(side,key,zone,pts),torsoSurface:true,surfaceLabel:label};
+        };
+        if(id!=='rhomboid')return [makeBand(id,rows,[zh,en])];
+        // Split the inside band at a shared edge, not a new muscle outline.
+        const split=rows.findIndex(row=>row[0]===419);
+        return [makeBand(id,rows.slice(0,split+1),[zh,en]),
+          makeBand('gaohuang',rows.slice(split),plain.gaohuang)];
       }));
     }
     function jointSurroundLocations(side){
@@ -233,6 +244,10 @@
     // new broad areas take precedence on the figure and never ask a user to
     // distinguish anatomy just to select a place near a surface landmark.
     const replaced=new Set(['traps','jShoulder','deltoid','rearDelt','chest','abs','obliques','hipFlexor','jHip','rhomboid','lats','erector','rotator','gluteMax','gluteMed','adductors','itBand','quads','hamstrings',...(view==='F'?['forearmF','shin']:['triceps','forearmE','calf'])]);
+    if(view==='F'){
+      const center=location('C','sternum',null,[[304,342],[336,342],[336,440],[304,440]]);
+      surface.push({...center,midlineSurface:true,surfaceLabel:['胸骨（正中）','sternum (center)']});
+    }
     const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id));
     for(const r of [...regionShapes,...surface]){
       const shape=make('path',{d:r.path,class:'selection','data-zone':key(r),'data-surface':String(!!r.surface)});
@@ -264,7 +279,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.lateralSurface||r.jointSurround||r.id==='achilles'||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
+    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.midlineSurface||r.lateralSurface||r.jointSurround||r.id==='achilles'||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -375,6 +390,8 @@
     const jointSurround=hits.find(({r})=>r.jointSurround);
     if(jointSurround){selectHit(jointSurround,p);return;}
 
+    const midline=hits.find(({r})=>r.midlineSurface);
+    if(midline&&Math.abs(p.x-320)<16){selectHit(midline,p);return;}
     const thighs=hits.filter(({r})=>r.thighSurface);
     const thighJoints=thighs.length?hits.filter(({r})=>r.id==='jHip'||r.id==='jKnee'):[];
     if(thighs.length===1&&!thighJoints.length){selectHit(thighs[0],p);return;}
