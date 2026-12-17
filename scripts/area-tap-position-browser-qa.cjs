@@ -111,6 +111,52 @@ const evidence=[];
    assert.equal(await shape.getAttribute('aria-selected'),'false');assert.equal(await svg.locator('.selected-mark').count(),0);
   }
  }
+ // Both sides have separate inner, middle and outer lines on both views.
+ const torsoTargets={
+   F:{left:'R',axis:320,bands:[
+     [['chest','outer',222,385],['chest','center',259,385],['chest','inner',293,385]],
+     [['obliques','whole',244,524],['abs','whole',269,524],['abs','inner',301,524]],
+     [['hipSide','whole',209,668],['jHip','whole',252,668],['hipFlexor','whole',297,668]]
+   ]},
+   B:{left:'L',axis:1143,bands:[
+     [['lats','whole',1046,395],['rotator','whole',1078,395],['rhomboid','whole',1116,395]],
+     [['backWaistSide','whole',1063,537],['backWaistMiddle','whole',1091,537],['erector','whole',1118,537]],
+     [['gluteMed','whole',1034,667],['gluteMax','whole',1075,667],['hipBackInner','whole',1117,667]]
+   ]}
+ };
+ for(const [v,t] of Object.entries(torsoTargets)){
+   await page.locator('[data-view='+v+']').click();
+   const mark=svg.locator('.selected-mark');
+   for(const band of t.bands){
+     for(const side of ['R','L']){
+       const sx=x=>side===t.left?x:2*t.axis-x;
+       const distinct=new Set();
+       for(const [id,zone,x,y] of band){
+         const key=[v,side,id,zone].join(':');let fixed;
+         for(const [dx,dy] of [[0,0],[-3,-8],[3,8]]){
+           await tap(sx(x+dx),y+dy);
+           assert(!(await page.locator('#candidates').isVisible()),'clear torso position must select once '+key);
+           assert.equal(await mark.count(),1,'one mark for '+key);
+           assert.equal(await mark.getAttribute('data-mark'),key);
+           const d=await mark.getAttribute('d');if(fixed)assert.equal(d,fixed,'whole zone keeps same line '+key);fixed=d;
+           assert(await mark.evaluate((el,key)=>{
+             const root=el.ownerSVGElement,body=root.querySelector(':scope > path'),q=root.querySelector('[data-zone="'+key+'"]'),l=el.getTotalLength();
+             return l>=(key.includes(':chest:')?12:q.getBBox().height*.5)&&Array.from({length:25},(_,i)=>el.getPointAtLength(l*i/24)).every(p=>body.isPointInFill(p)&&q.isPointInFill(p));
+           },key),'line must follow its selected zone '+key);
+           await tap(sx(x),y);assert.equal(await mark.count(),0);
+         }
+         distinct.add(fixed);
+       }
+       assert.equal(distinct.size,3,'inner, middle and outer must be visually distinct');
+     }
+     const [id,zone,x,y]=band[0];
+     await tap(x,y);await tap(2*t.axis-x,y);
+     assert.equal(await mark.count(),2,'both sides can be selected independently');
+     await tap(x,y);
+     assert.equal(await mark.getAttribute('data-mark'),[v,t.left==='R'?'L':'R',id,zone].join(':'));
+     await tap(2*t.axis-x,y);assert.equal(await mark.count(),0);
+   }
+ }
  // Select the whole visible elbow or wrist from clear points on each side.
  for(const [v,center,left,offset] of [['F',320,'R',0],['B',1143,'L',820]]){
    await page.locator('[data-view='+v+']').click();
@@ -263,7 +309,7 @@ const evidence=[];
      }
      await page.locator('#alternative summary').click();
    }
-   assert.equal(coverage,98,'full front/back location coverage');
+   assert.equal(coverage,110,'full front/back location coverage');
    for(const [v,side] of [['F','R'],['B','L']]){
      await page.locator('[data-view='+v+']').click();
      for(const [joint,name] of [['jElbow','肘'],['jWrist','腕'],['jKnee','膝'],['jAnkle','踝']]){
@@ -364,7 +410,7 @@ const evidence=[];
  await page.getByRole('button',{name:'Back to tapping'}).click();
  assert.equal(await svg.getAttribute('data-mode'),'area');
  assert.equal(await storage(),store);
- console.log(engine.name(),width,height,'PASS','16 fixed locations, 24 direct arm-joint taps, 36 direct shoulder taps, 36 direct thigh taps, 12 direct knee taps, 12 boundary taps, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
+ console.log(engine.name(),width,height,'PASS','16 fixed locations, 108 direct torso taps, 24 direct arm-joint taps, 36 direct shoulder taps, 36 direct thigh taps, 12 direct knee taps, 12 boundary taps, 18 distinct limb lanes, outside tap, reverse side, undo, keyboard/draw, no storage');
  await page.close();
  }}finally{await b.close();}
  }

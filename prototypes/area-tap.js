@@ -17,8 +17,8 @@
   };
   const zones={
     headArms:['scm','traps','deltoid','rearDelt','rotator','biceps','triceps','forearmF','forearmE'],
-    torso:['chest','abs','obliques','rhomboid','lats','erector'],
-    legs:['hipFlexor','gluteMax','gluteMed','quads','adductors','itBand','hamstrings','shin','calf','achilles']
+    torso:['chest','abs','obliques','rhomboid','lats','erector','backWaistSide','backWaistMiddle'],
+    legs:['hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
   let zoomUpper=false;
@@ -41,7 +41,7 @@
     jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
   });
   const t=k=>labels[lang][k];
-  const name=r=>t(r.side)+(t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id)+(r.lane?(lang==='zh'?' · ':' — ')+laneLabels[lang][r.lane]:'');
+  const name=r=>t(r.side)+(r.surfaceLabel?.[lang==='zh'?0:1]||t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id)+(r.lane?(lang==='zh'?' · ':' — ')+laneLabels[lang][r.lane]:'');
   const selectionKey=r=>key(r)+(r.lane?':'+r.lane:'');
   const pointAt=(x,y)=>new DOMPoint(x,y);
   const key=r=>[r.view,r.side,r.id,r.zone||'whole'].join(':');
@@ -149,9 +149,30 @@
       ];
       return positions.map(([id,points])=>({...location(side,id,null,points),shoulderSurface:true}));
     }
-    const surface=['R','L'].flatMap(side=>[...thighLocations(side),...shoulderLocations(side),...(view==='F' ? [
-      location(side,'chest','outer',[[209,350],[270,338],[270,440],[202,434]]),
-      location(side,'chest','inner',[[270,338],[320,336],[320,438],[270,440]]),
+    // Authored surface cross-sections: outer edge, two lane splits, midline.
+    // These are selectable felt locations, not individual anatomy.
+    function torsoLocations(side) {
+      const specs=view==='F'?[
+        [[[342,208,247,270,320],[388,210,247,272,320],[412,220,247,272,320],[440,215,247,270,320]],
+         [['chest','outer','胸外側','outer chest'],['chest','center','胸中間','middle chest'],['chest','inner','胸內側','inner chest']]],
+        [[[446,219,251,283,320],[523,228,255,284,320],[590,223,252,283,320]],
+         [['obliques',null,'腹外側','outer abdomen'],['abs',null,'腹中間','middle abdomen'],['abs','inner','腹內側','inner abdomen']]],
+        [[[603,211,246,281,320],[660,190,233,274,320],[725,168,224,268,320]],
+         [['hipSide',null,'髖外側','outer hip'],['jHip',null,'髖中間','middle hip'],['hipFlexor',null,'髖內側','inner hip']]]
+      ]:[
+        [[[347,1032,1063,1096,1143],[397,1038,1067,1100,1143],[414,1057,1069,1101,1143],[430,1052,1070,1103,1143],[447,1044,1070,1105,1143],[465,1038,1071,1108,1143]],
+         [['lats',null,'上背外側','outer upper back'],['rotator',null,'上背中間','middle upper back'],['rhomboid',null,'上背內側','inner upper back']]],
+        [[[473,1036,1072,1110,1143],[535,1049,1078,1110,1143],[594,1044,1075,1110,1143]],
+         [['backWaistSide',null,'腰背外側','outer lower back'],['backWaistMiddle',null,'腰背中間','middle lower back'],['erector',null,'腰背內側','inner lower back']]],
+        [[[602,1038,1070,1107,1143],[669,1007,1053,1098,1143],[737,990,1043,1093,1143]],
+         [['gluteMed',null,'後髖外側','outer back hip'],['gluteMax',null,'後髖中間','middle back hip'],['hipBackInner',null,'後髖內側','inner back hip']]]
+      ];
+      return specs.flatMap(([rows,ids])=>ids.map(([id,zone,zh,en],i)=>{
+        const pts=[...rows.map(row=>[row[i+1],row[0]]),...[...rows].reverse().map(row=>[row[i+2],row[0]])];
+        return {...location(side,id,zone,pts),torsoSurface:true,surfaceLabel:[zh,en]};
+      }));
+    }
+    const surface=['R','L'].flatMap(side=>[...thighLocations(side),...shoulderLocations(side),...torsoLocations(side),...(view==='F' ? [
       location(side,'forearmF',null,[[115,516],[178,516],[158,570],[121,643],[65,643],[99,557]]),
       location(side,'shin',null,[[210,1065],[320,1065],[320,1305],[233,1305]])
     ] : [
@@ -164,7 +185,7 @@
     // Keep the detailed locations available through the optional list. The
     // new broad areas take precedence on the figure and never ask a user to
     // distinguish anatomy just to select a place near a surface landmark.
-    const replaced=new Set(['traps','jShoulder','deltoid','rearDelt','chest','adductors','itBand','quads','hamstrings',...(view==='F'?['forearmF','shin']:['triceps','forearmE','calf'])]);
+    const replaced=new Set(['traps','jShoulder','deltoid','rearDelt','chest','abs','obliques','hipFlexor','jHip','rhomboid','lats','erector','rotator','gluteMax','gluteMed','adductors','itBand','quads','hamstrings',...(view==='F'?['forearmF','shin']:['triceps','forearmE','calf'])]);
     const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id));
     for(const r of [...regionShapes,...surface]){
       const shape=make('path',{d:r.path,class:'selection','data-zone':key(r),'data-surface':String(!!r.surface)});
@@ -196,7 +217,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=(r.thighSurface||r.shoulderSurface||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
+    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -213,7 +234,7 @@
       x:p.x,y:p.y,outerOnLeft:sideLeft,inside,length:Math.min(58,box.height*.54)
     }));
     const path=samples=>samples.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
-    if(r.thighSurface){
+    if(r.thighSurface||(r.torsoSurface&&r.id!=='chest')){
       const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:'center'});
       return rail?{...r,mark:path(rail.samples)}:null;
     }
@@ -235,11 +256,11 @@
     if(lane?.samples?.length>2)return {...r,lane:lane.side,mark:path(lane.samples)};
     const profile=markDirection[r.id];
     if(!profile)return null;
-    const [vx,vy,limit]=profile, norm=Math.hypot(vx,vy);
+    const [vx,vy,limit]=r.torsoSurface&&r.id==='chest'?[3,-1.2,27]:profile, norm=Math.hypot(vx,vy);
     const ux=vx*(sideLeft?1:-1)/norm, uy=vy/norm;
     const atLane=lane?.samples?.[0];
     const x=atLane? atLane[0]+.1 : at.x, y=atLane?atLane[1]:at.y;
-    const half=r.zone==='inner'?Math.min(11,limit):limit;
+    const half=r.zone==='inner'&&!r.torsoSurface?Math.min(11,limit):limit;
     const sample=d=>[x+ux*d,y+uy*d];
     for(const distance of [half,half*.75,half*.50,half*.33,3]){
       const samples=Array.from({length:13},(_,i)=>sample((i-6)*distance/6));
@@ -297,14 +318,28 @@
     const thighJoints=thighs.length?hits.filter(({r})=>r.id==='jHip'||r.id==='jKnee'):[];
     if(thighs.length===1&&!thighJoints.length){selectHit(thighs[0],p);return;}
     const shoulders=hits.filter(({r})=>r.shoulderSurface);
-    if(shoulders.length===1){selectHit(shoulders[0],p);return;}
+    const torso=hits.filter(({r})=>r.torsoSurface);
+    // On the shared upper-arm edge, preserve the existing arm surface.
+    const upperArm=torso.length?hits.filter(({r})=>r.id==='biceps'||r.id==='triceps'):[];
+    if(upperArm.length===1&&!shoulders.length){selectHit(upperArm[0],p);return;}
+
+    const spine=torso.length?hits.filter(({r,shape})=>{
+      if(r.id==='jThoracic'||r.id==='jLumbar')return Math.abs(p.x-1143)<=18;
+      if(r.id!=='jSI')return false;
+      const b=shape.getBBox(),x=(p.x-b.x-b.width/2)/(b.width/2),y=(p.y-b.y-b.height/2)/(b.height/2);
+      return x*x+y*y<=.65*.65;
+    }):[];
+    if(spine.length===1&&spine[0].r.id!=='jSI'&&Math.abs(p.x-1143)<12){selectHit(spine[0],p);return;}
+    if(torso.length===1&&!shoulders.length&&!thighs.length&&!spine.length){selectHit(torso[0],p);return;}
+
+    if(shoulders.length===1&&!torso.length){selectHit(shoulders[0],p);return;}
     const surfaceHit=hits.find(({r})=>r.surface);
     const directLimb=hits.find(({r})=>railHitIds.has(r.id));
     // Surface labels remain direct, except at the forearm joint transitions.
     // Those overlaps need a choice before either the wrist/elbow or forearm is marked.
     const armSurface=surfaceHit&&['forearmF','forearmE'].includes(surfaceHit.r.id);
     const sharedJoints=armSurface?hits.filter(({r})=>r.id==='jWrist'||r.id==='jElbow'):[];
-    const direct=shoulders.length?shoulders:thighs.length?[...thighs,...thighJoints]:surfaceHit?[surfaceHit,...sharedJoints]:hits;
+    const direct=torso.length?[...torso,...shoulders,...thighs,...spine]:shoulders.length?shoulders:thighs.length?[...thighs,...thighJoints]:surfaceHit?[surfaceHit,...sharedJoints]:hits;
     const matrix=svg.getScreenCTM(), near=[];
     const unit=matrix?1/Math.hypot(matrix.a,matrix.b):0;
     const isForearm=({r})=>r.id==='forearmF'||r.id==='forearmE';
