@@ -72,7 +72,7 @@ const evidence=[];
 (async()=>{
  for(const engine of [chromium,webkit]){
  const b=await engine.launch();
- try{for(const [width,height] of [[320,640],[375,664],[390,664],[390,844]]){
+ try{for(const [width,height] of [[320,640],[375,664],[390,664],[390,844],[412,915]]){
  const page=await b.newPage({viewport:{width,height},hasTouch:true});
  await page.goto(site);
  const svg=page.locator('#map');
@@ -157,6 +157,51 @@ const evidence=[];
      await tap(2*t.axis-x,y);assert.equal(await mark.count(),0);
    }
  }
+ await page.locator('[data-view=F]').click();
+ for (const side of ['R','L']){
+   const sx=x=>side==='R'?x:640-x;
+   const key='F:'+side+':lateralRibs:whole';
+   let fixed;
+   for(const [x,y] of [[239,458],[234,443],[239,482]]){
+     await tap(sx(x),y);
+     const marks=svg.locator('.selected-mark');
+     assert.equal(await marks.count(),1,'one rib mark '+key);
+     assert.equal(await marks.getAttribute('data-mark'),key);
+     assert.equal(await page.locator('#status').textContent(),(side==='R'?'右':'左')+'腋下側肋（前鋸肌附近）');
+     assert.equal(await page.locator('#candidates').isVisible(),false);
+     const d=await marks.getAttribute('d');if(fixed)assert.equal(d,fixed);fixed=d;
+     assert(await marks.evaluate((el,key)=>{
+       const q=el.ownerSVGElement.querySelector('[data-zone="'+key+'"]');
+       const body=el.ownerSVGElement.querySelector(':scope > path');
+       const len=el.getTotalLength();
+       return len>=35&&Array.from({length:25},(_,i)=>el.getPointAtLength(len*i/24)).every(p=>body.isPointInFill(p)&&q.isPointInFill(p));
+     },key),'rib line stays inside body and zone');
+     await tap(sx(x),y);assert.equal(await marks.count(),0);
+   }
+   for(const [x,y,id] of [[228,401,'chest:outer'],[242,519,'obliques:whole'],[181,425,'biceps:whole:center']]){
+     await tap(sx(x),y);
+     const mark=svg.locator('.selected-mark');
+     assert.equal(await mark.getAttribute('data-mark'),'F:'+side+':'+id,'neighbor not stolen');
+     await tap(sx(x),y);assert.equal(await mark.count(),0);
+   }
+ }
+ await tap(239,458);await tap(401,458);
+ assert.equal(await svg.locator('.selected-mark').count(),2);
+ await page.locator('[data-view=B]').click();
+ assert.equal(await svg.locator('[data-zone*="lateralRibs"]').count(),0);
+ assert.equal(await svg.locator('.selected-mark').count(),0);
+ await page.locator('[data-view=F]').click();
+ assert.equal(await svg.locator('.selected-mark').count(),2);
+ await page.locator('#map-zoom').click();
+ await tap(239,458);
+ assert.equal(await svg.locator('.selected-mark').getAttribute('data-mark'),'F:L:lateralRibs:whole');
+ await page.locator('#map-zoom').click();
+ await tap(401,458);assert.equal(await svg.locator('.selected-mark').count(),0);
+ await page.locator('#alternative summary').focus();await page.keyboard.press('Enter');
+ await page.locator('#picker').selectOption('F:R:lateralRibs:whole');
+ assert.equal(await svg.locator('.selected-mark').getAttribute('data-mark'),'F:R:lateralRibs:whole');
+ await tap(239,458);
+ await page.locator('#alternative summary').click();
  // Select the whole visible elbow or wrist from clear points on each side.
  for(const [v,center,left,offset] of [['F',320,'R',0],['B',1143,'L',820]]){
    await page.locator('[data-view='+v+']').click();
@@ -309,7 +354,7 @@ const evidence=[];
      }
      await page.locator('#alternative summary').click();
    }
-   assert.equal(coverage,110,'full front/back location coverage');
+   assert.equal(coverage,112,'full front/back location coverage');
    for(const [v,side] of [['F','R'],['B','L']]){
      await page.locator('[data-view='+v+']').click();
      for(const [joint,name] of [['jElbow','肘'],['jWrist','腕'],['jKnee','膝'],['jAnkle','踝']]){

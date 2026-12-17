@@ -11,13 +11,14 @@
   const plain={
     scm:['頸前側','front of neck'],deltoid:['肩外側','outer shoulder'],rearDelt:['肩後側','back of shoulder'],rotator:['肩胛外側','outer shoulder blade'],
     biceps:['上臂前側','front of upper arm'],triceps:['上臂後側','back of upper arm'],forearmF:['前臂掌側','palm side of forearm'],forearmE:['前臂背側','back of forearm'],
+    lateralRibs:['腋下側肋（前鋸肌附近）','side ribs under the arm (near serratus anterior)'],
     abs:['腹部前側','front of belly'],obliques:['腹部外側','side of belly'],rhomboid:['肩胛骨內側','inner shoulder blade'],lats:['背外側','outer back'],erector:['脊椎旁','beside spine'],
     hipFlexor:['髖前側','front of hip'],gluteMax:['臀部','buttock'],gluteMed:['髖外上側','upper outer hip'],quads:['大腿中間（前側）','middle thigh (front)'],hamstrings:['大腿中間（後側）','middle thigh (back)'],
     shin:['小腿前側','shin'],calf:['小腿後側','calf'],achilles:['腳跟後方','back of heel']
   };
   const zones={
     headArms:['scm','traps','deltoid','rearDelt','rotator','biceps','triceps','forearmF','forearmE'],
-    torso:['chest','abs','obliques','rhomboid','lats','erector','backWaistSide','backWaistMiddle'],
+    torso:['chest','lateralRibs','abs','obliques','rhomboid','lats','erector','backWaistSide','backWaistMiddle'],
     legs:['hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
@@ -173,6 +174,9 @@
       }));
     }
     const surface=['R','L'].flatMap(side=>[...thighLocations(side),...shoulderLocations(side),...torsoLocations(side),...(view==='F' ? [
+      // Side-rib landmark carved out of the outer chest/abdomen transition.
+      // Its front-view path does not extend into the back or change the artwork.
+      {...location(side,'lateralRibs',null,[[215,426],[239,426],[249,448],[249,478],[243,501],[225,501],[222,460]]), lateralSurface:true},
       location(side,'forearmF',null,[[115,516],[178,516],[158,570],[121,643],[65,643],[99,557]]),
       location(side,'shin',null,[[210,1065],[320,1065],[320,1305],[233,1305]])
     ] : [
@@ -217,7 +221,7 @@
   function selectionAt({r,shape},p){
     const inside=(x,y)=>shape.isPointInFill(pointAt(x,y))&&outline.isPointInFill(pointAt(x,y));
     const box=shape.getBBox();
-    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
+    let at=(r.thighSurface||r.shoulderSurface||r.torsoSurface||r.lateralSurface||r.id==='jKnee'||armJointIds.has(r.id))?null:p;
     if(!at&&r.labelPoint&&inside(...r.labelPoint))at=pointAt(...r.labelPoint);
     if(!at)for(const yy of [.50,.35,.65,.2,.8]){
       for(const xx of [.50,.35,.65,.2,.8]){
@@ -234,7 +238,7 @@
       x:p.x,y:p.y,outerOnLeft:sideLeft,inside,length:Math.min(58,box.height*.54)
     }));
     const path=samples=>samples.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
-    if(r.thighSurface||(r.torsoSurface&&r.id!=='chest')){
+    if(r.thighSurface||r.lateralSurface||(r.torsoSurface&&r.id!=='chest')){
       const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:'center'});
       return rail?{...r,mark:path(rail.samples)}:null;
     }
@@ -318,6 +322,12 @@
     const thighJoints=thighs.length?hits.filter(({r})=>r.id==='jHip'||r.id==='jKnee'):[];
     if(thighs.length===1&&!thighJoints.length){selectHit(thighs[0],p);return;}
     const shoulders=hits.filter(({r})=>r.shoulderSurface);
+    const rib=hits.find(({r})=>r.lateralSurface);
+    // A clear upper-arm hit remains an arm hit, even on the rib-side seam.
+    if(rib&&!shoulders.length&&!hits.some(({r})=>r.id==='biceps')){
+      selectHit(rib,p);
+      return;
+    }
     const torso=hits.filter(({r})=>r.torsoSurface);
     // On the shared upper-arm edge, preserve the existing arm surface.
     const upperArm=torso.length?hits.filter(({r})=>r.id==='biceps'||r.id==='triceps'):[];
