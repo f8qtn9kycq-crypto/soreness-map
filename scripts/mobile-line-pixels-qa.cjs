@@ -16,9 +16,10 @@ const near=(a,b)=>b.every((v,i)=>Math.abs(v-a[i])<=8);
   try{
    for(const [width,dpr,height] of [[320,2,720],[390,3,844],[412,2.625,915]]){
     const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,isMobile:true,hasTouch:true});
-    for(const [part,x,y,zoom] of [['shoulder',216,298,'neck'],['foot',270,1402,'feet:R']]){
+    for(const [view,part,x,y,zoom] of [['F','shoulder',216,298,'neck'],['B','shoulder',1040,298,'neck'],['F','foot',270,1402,'feet:R']]){
      await page.goto(new URL('/',process.env.APP_URL||'http://127.0.0.1:8784/').href);
      if(await page.locator('#clear').isEnabled())await page.locator('#clear').click();
+     await page.locator('#area-record [data-view='+view+']').click();
      const g=page.locator('#tap-map');
      await g.scrollIntoViewIfNeeded();
      const xy=await g.evaluate((svg,xy)=>{const q=new DOMPoint(...xy).matrixTransform(svg.getScreenCTM());return[q.x,q.y]},[x,y]);
@@ -32,6 +33,7 @@ const near=(a,b)=>b.every((v,i)=>Math.abs(v-a[i])<=8);
        const raw=JSON.stringify(envelope);localStorage.setItem(key,raw);return raw;
       },{key:draftKey,original,severity});
       await page.reload();
+      await page.locator('#area-record [data-view='+view+']').click();
       for(const theme of ['light','dark']){
        await page.emulateMedia({colorScheme:theme});await page.evaluate(theme=>window.SORENESS_THEME?.apply(theme),theme);
        for(const enlarged of [false,true]){
@@ -41,38 +43,36 @@ const near=(a,b)=>b.every((v,i)=>Math.abs(v-a[i])<=8);
          const svg=mark.ownerSVGElement,m=mark.getScreenCTM(),length=mark.getTotalLength();
          const edge=mark.parentElement.querySelector('.selected-mark-edge');
          const skin=getComputedStyle(svg.querySelector(':scope>path')).fill;
-         const line=getComputedStyle(mark).stroke,edgeColor=getComputedStyle(edge).stroke;
+         const line=getComputedStyle(mark).stroke;
          const samples=[0.25,0.45,0.65].map(f=>{
           const a=mark.getPointAtLength(length*f-1),b=mark.getPointAtLength(length*f+1);
           const q=mark.getPointAtLength(length*f).matrixTransform(m),dx=b.x-a.x,dy=b.y-a.y,k=Math.hypot(dx,dy);
           return{x:q.x,y:q.y,nx:-dy/k,ny:dx/k};
          });
-         return{samples,skin,line,edgeColor,edgeVisible:getComputedStyle(edge).display!=='none',sameGeometry:edge.getAttribute('d')===mark.getAttribute('d'),clipped:mark.closest('g[clip-path]')?.getAttribute('clip-path')==='url(#tap-body-clip)'};
+         return{samples,skin,line,edgeVisible:Boolean(edge)&&getComputedStyle(edge).display!=='none',clipped:mark.closest('g[clip-path]')?.getAttribute('clip-path')==='url(#tap-body-clip)'};
         });
-        assert(info.sameGeometry&&info.clipped);
+        assert(info.clipped);
         assert.deepEqual(rgb(info.skin),theme==='light'?[252,235,220]:[161,115,96]);
-        assert.deepEqual(rgb(info.line),theme==='light'?[214,130,134]:[255,220,208]);
-        assert.equal(info.edgeVisible,theme==='light');
-        const contrastRatio=contrast(rgb(info.skin),rgb(info.edgeVisible?info.edgeColor:info.line));
+        assert.deepEqual(rgb(info.line),theme==='light'?[196,109,115]:[255,220,208]);
+        assert.equal(info.edgeVisible,false);
+        const contrastRatio=contrast(rgb(info.skin),rgb(info.line));
         assert(contrastRatio>=3);
         const bytes=await page.screenshot(),png=PNG.sync.read(bytes),sx=png.width/width;
         const read=(x,y)=>[...png.data.slice((y*png.width+x)*4,(y*png.width+x)*4+3)];
         const measurements=info.samples.map(({x,y,nx,ny})=>{
          assert(x>=0&&x<width&&y>=0&&y<height,JSON.stringify({width,height,part,enlarged,x,y}));
-         let line=0,edge=0;
+         let line=0;
          for(let t=-16;t<=16;t+=0.25){
           const px=Math.round((x+nx*t)*sx),py=Math.round((y+ny*t)*sx);
           if(px<0||py<0||px>=png.width||py>=png.height)continue;
           const c=read(px,py);
           if(near(c,rgb(info.line)))line+=0.25;
-          else if(info.edgeVisible&&near(c,rgb(info.edgeColor)))edge+=0.25;
          }
-         return{line,edge};
+         return line;
         });
-        const thickness=measurements[1].line;
-        const fact={engine:engine.name(),width,dpr,theme,part,severity,enlarged,thickness,edge:Math.max(...measurements.map(m=>m.edge)),contrastRatio};
+        const thickness=measurements[1];
+        const fact={engine:engine.name(),width,dpr,theme,view,part,severity,enlarged,thickness,contrastRatio};
         assert(thickness>=5&&thickness<=13,JSON.stringify(fact));
-        if(info.edgeVisible)assert(fact.edge>=0.25,JSON.stringify(fact));
         assert.equal(await page.evaluate(key=>localStorage.getItem(key),draftKey),raw);
         results.push(fact);
         if(enlarged)await page.locator('#tap-map-zoom').click();
