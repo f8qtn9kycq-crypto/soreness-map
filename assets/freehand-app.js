@@ -29,8 +29,8 @@ function checkpoint(){S.undo.push(copy(S.draft));if(S.undo.length>50)S.undo.shif
 function persist(){const r=store.saveDraft(S.draft);if(!r.ok)announce(t('draftFailed'));renderWarnings();return r.ok;}
 function reload(){const l=store.load();S.entries=l.entries;S.importedLegacy=l.importedLegacy;S.draft=l.draft||blank();}
 const recoveryCopy={
- zh:{title:'舊版分頁另有變更，已暫停儲存',help:'兩份紀錄都還在。請先下載兩份備份，再關閉舊版分頁。不要清除網站資料。',current:'下載新版備份',previous:'下載舊版分頁備份'},
- en:{title:'An older tab changed records; saving is paused',help:'Both versions are retained. Download both backups before closing the old tab. Do not clear site data.',current:'Download current-format backup',previous:'Download older-tab backup'}
+ zh:{title:'舊版分頁另有變更，已暫停儲存',help:'請下載可讀取的備份，再關閉舊版分頁。不要清除網站資料。',current:'下載新版備份',previous:'下載舊版分頁備份',unreadable:'有資料無法完整讀取，未建立備份。原始資料未變更；請勿清除網站資料。'},
+ en:{title:'An older tab changed records; saving is paused',help:'Download the backups that can be read before closing the old tab. Do not clear site data.',current:'Download current-format backup',previous:'Download older-tab backup',unreadable:'Some data could not be fully read. No backup was created. Original data is unchanged; do not clear site data.'}
 };
 function renderWarnings(){
  const l=store.load(),c=recoveryCopy[S.lang];
@@ -187,18 +187,31 @@ $('save').addEventListener('click',()=>{if(!S.draft.strokes.length){announce(t('
 $('language').addEventListener('click',()=>{S.lang=S.lang==='zh'?'en':'zh';try{storage.setItem('bodymap.lang',JSON.stringify(S.lang));}catch{}announce('');render();});
 $('trend-part').addEventListener('change',renderTrend);
 function download(name,text,type='application/json'){if(new Blob([text]).size>50*1024*1024){announce(S.lang==='zh'?'備份超過50 MiB，下載未建立；原始資料未改動。':'Backup exceeds 50 MiB; download was not created. Original data is unchanged.');return;}let url;try{url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{announce(t('downloadFailed'));}}
-$('export-all').addEventListener('click',()=>{if(S.legacyInvalid){announce(t('oldBlocked'));return;}const backup=D.makeBackup(mergedLegacy(),S.entries,S.draft);download('soreness-v'+backup.v+'-'+today()+'.json',JSON.stringify(backup,null,2));});
+$('export-all').addEventListener('click',()=>{
+ const snapshot=store.load();
+ if(snapshot.legacyConflict){announce(recoveryCopy[S.lang].title);return;}
+ if(snapshot.blocked.length){announce(recoveryCopy[S.lang].unreadable);return;}
+ try{
+   const backup=D.makeBackup(currentBackupLegacy(snapshot.importedLegacy),snapshot.entries,S.draft);
+   download('soreness-v'+backup.v+'-'+today()+'.json',JSON.stringify(backup,null,2));
+ }catch{announce(recoveryCopy[S.lang].unreadable);}
+});
 $('export-draft').addEventListener('click',()=>{const backup=D.makeBackup([],[],S.draft);download('soreness-draft-v'+backup.v+'-'+today()+'.json',JSON.stringify(backup,null,2));});
 $('export-old').addEventListener('click',()=>{if(S.legacyInvalid){announce(t('oldBlocked'));return;}download('soreness-legacy-'+today()+'.json',JSON.stringify({v:1,entries:mergedLegacy()},null,2));});
+function currentBackupLegacy(imported){
+ const raw=storage.getItem('bodymap.v1'),old=raw===null?[]:D.parseBackup({v:1,entries:JSON.parse(raw)}).entries;
+ const merged=new Map(old.map(e=>[e.id,e]));
+ for(const e of imported)if(!merged.has(e.id))merged.set(e.id,e);
+ return [...merged.values()];
+}
 function recoveryBackup(older){
  try{
    const snapshot=store.load();if(!snapshot.legacyConflict)return;
-   if(S.legacyInvalid){announce(t('oldBlocked'));return;}
+   if(!older&&snapshot.blocked.some(key=>key!==D.VERSIONED_STORAGE_KEY)){announce(recoveryCopy[S.lang].unreadable);return;}
    const source=older?store.legacyBackup():{entries:snapshot.importedLegacy,drawEntries:snapshot.entries,drawDraft:snapshot.draft};
-   const mixed=new Map(S.legacy.map(e=>[e.id,e]));for(const e of source.entries)if(!mixed.has(e.id))mixed.set(e.id,e);
-   const file=D.makeBackup([...mixed.values()],source.drawEntries,source.drawDraft);
+   const file=D.makeBackup(currentBackupLegacy(source.entries),source.drawEntries,source.drawDraft);
    download('soreness-recovery-'+(older?'older-tab':'current')+'-v'+file.v+'-'+today()+'.json',JSON.stringify(file,null,2));
- }catch{announce(t('downloadFailed'));}
+ }catch{announce(recoveryCopy[S.lang].unreadable);}
 }
 $('export-recovery-current').addEventListener('click',()=>recoveryBackup(false));
 $('export-recovery-previous').addEventListener('click',()=>recoveryBackup(true));
