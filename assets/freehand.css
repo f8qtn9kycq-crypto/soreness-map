@@ -45,3 +45,5 @@ body:has(#tap-candidates.cue-docked:not([hidden])) #tap-head-notice.cue-docked{v
  .summary-map .area-paint,#drawing .area-paint{stroke-width:4.5px;vector-effect:non-scaling-stroke}
  #tap-map>path:first-of-type{stroke-width:var(--mobile-outline-width,5px);vector-effect:none}
 }
+
+.reader-note{white-space:pre-wrap;overflow-wrap:anywhere}
