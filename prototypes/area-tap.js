@@ -144,7 +144,8 @@ function mount(root=document, options={}) {
     say(selected.has(id)?name(r):t('removed')+'：'+name(r));
   }
   function syncMapZoom(){
-    const whole=window.FREEHAND_ART.get(view).box;
+    // Preserve a tagged reader's coordinate frame without changing legacy zooms.
+    const a=options.art?.(view)||window.FREEHAND_ART.get(view),whole=a.box;
     const [x,y,w,h]=whole;
     let box=whole;
     if(mode==='area'&&zoom){
@@ -160,16 +161,16 @@ function mount(root=document, options={}) {
       }
     }
     svg.setAttribute('viewBox',box.join(' '));syncMarkWidth();
-    const button=$('map-zoom'), options=$('zoom-options'), words=zoomNames[lang];
+    const button=$('map-zoom'), zoomOptions=$('zoom-options'), words=zoomNames[lang];
     button.hidden=mode!=='area';
     button.textContent=zoom?words.close:words.open;
     button.setAttribute('aria-controls',zoom?'map':'zoom-options');
     if(zoom) button.removeAttribute('aria-expanded');
     else button.setAttribute('aria-expanded',String(zoomOpen));
-    options.hidden=mode!=='area'||!zoomOpen||!!zoom;
-    options.setAttribute('aria-label',words.group);
-    options.replaceChildren();
-    if(options.hidden)return;
+    zoomOptions.hidden=mode!=='area'||!zoomOpen||!!zoom;
+    zoomOptions.setAttribute('aria-label',words.group);
+    zoomOptions.replaceChildren();
+    if(zoomOptions.hidden)return;
     const targets=[{part:'upper'},...Object.keys(centerZoomFrames[view]).map(part=>({part})),...Object.keys(zoomFrames[view]).flatMap(part=>['L','R'].map(side=>({part,side})))];
     for(const target of targets){
       const option=node('button',zoomName(target),()=>{
@@ -177,7 +178,7 @@ function mount(root=document, options={}) {
         say(words.group+'：'+zoomName(target));button.focus();
       });
       option.dataset.zoomSlice=target.part+(target.side?':'+target.side:'');
-      options.append(option);
+      zoomOptions.append(option);
     }
   }
   function renderMap(){

@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - run: node --test tests/ui-theme.test.cjs tests/area-record-data.test.cjs tests/area-art-alignment.test.cjs tests/freehand-data.test.cjs tests/freehand-location.test.cjs tests/freehand-trend.test.cjs tests/freehand-summary.test.cjs tests/freehand-anatomy.test.cjs
+      - run: node --test tests/ui-theme.test.cjs tests/area-record-data.test.cjs tests/area-art-alignment.test.cjs tests/freehand-data.test.cjs tests/freehand-location.test.cjs tests/freehand-trend.test.cjs tests/freehand-summary.test.cjs tests/freehand-anatomy.test.cjs tests/reference-pose-reader.test.cjs
       - run: node --check assets/freehand-app.js && node --check assets/freehand-art.js
       - run: node tests/phase1.test.cjs
       - run: node tests/female-map.test.cjs
@@ -44,6 +44,7 @@ jobs:
           node scripts/feet-browser-qa.cjs
           node scripts/mobile-line-pixels-qa.cjs
           node scripts/pr26-p2-browser-qa.cjs
+          APP_URL=http://127.0.0.1:8770/ node scripts/reference-pose-reader-browser-qa.cjs
           node scripts/issue24-browser-qa.cjs
           node scripts/issue24-legacy-ui-qa.cjs
           node scripts/area-record-browser-qa.cjs
