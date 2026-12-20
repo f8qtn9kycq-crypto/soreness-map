@@ -45,7 +45,7 @@ let layouts=0;for(const width of [320,390,430,1024])for(const lang of ['zh','en'
 await page.setViewportSize({width:844,height:390});assert.equal((await draft(page)).strokes.length,1);
 assert.deepEqual(errors,[]);await page.screenshot({path:`output/playwright/freehand-${engineName}.png`});
 // 寫入失敗保留記憶體草稿，且不得顯示成功。
-const fail=await context.newPage();await fail.goto(url);await fail.evaluate(()=>{Storage.prototype.setItem=function(){throw Error('quota');};});await fail.locator('[data-action="view"][data-value="F"]').click();await paint(fail,[[248,810],[248,850]]);await score(fail,4);await fail.locator('#save').click();assert.match(await fail.locator('#status').innerText(),/尚未儲存|Not saved/);assert(await fail.locator('#record').isVisible());assert(await fail.locator('#stroke-list button').count()>0);
+const fail=await context.newPage();await fail.goto(url);await fail.evaluate(()=>{Storage.prototype.setItem=function(){throw Error('quota');};});await fail.locator('[data-action="view"][data-value="F"]').click();await paint(fail,[[248,810],[248,850]]);await score(fail,4);await fail.locator('#save').click();await storageIdle(fail);assert.match(await fail.locator('#status').innerText(),/尚未儲存|Not saved/);assert(await fail.locator('#record').isVisible());assert(await fail.locator('#stroke-list button').count()>0);
 report.push({engine:engineName,version:browser.version(),layouts,scenarios:'PASS',errors});console.log('PASS',report.at(-1));await context.close();
 }finally{await browser.close();}}
 fs.writeFileSync('output/playwright/freehand-report.json',JSON.stringify(report,null,2));
