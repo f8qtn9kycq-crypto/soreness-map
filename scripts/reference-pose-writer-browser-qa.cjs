@@ -3,8 +3,13 @@ const assert=require('node:assert/strict'),http=require('http'),fs=require('fs')
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const {execFileSync}=require('node:child_process');
 const READER='4ec476203c90f16a44880b83da64f8009759613e';
+const legacyCodec=execFileSync('git',['show','5fc8b9d97d6f2cffba02cd37759c22c31f4f7add:assets/freehand-data.js']);
 const exactReader=Object.fromEntries(['assets/freehand-app.js','assets/freehand-data.js','prototypes/area-tap.js'].map(file=>[file,execFileSync('git',['show',READER+':'+file])]));
-const server=http.createServer((req,res)=>{if(req.url==='/blank'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Navigation fixture</title>');return;} const f=path.join(process.cwd(),new URL(req.url,'http://localhost').pathname==='/'?'index.html':new URL(req.url,'http://localhost').pathname);
+const server=http.createServer((req,res)=>{
+ if(req.url==='/blank'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Navigation fixture</title>');return;}
+ if(req.url==='/old-tab'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Exact old codec</title><script src="/legacy-codec.js"></script>');return;}
+ if(req.url==='/legacy-codec.js'){res.setHeader('Content-Type','text/javascript');res.end(legacyCodec);return;}
+ const f=path.join(process.cwd(),new URL(req.url,'http://localhost').pathname==='/'?'index.html':new URL(req.url,'http://localhost').pathname);
  try {res.setHeader('Content-Type',f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':f.endsWith('.svg')?'image/svg+xml':'text/html');res.end(fs.readFileSync(f));} catch{res.writeHead(404);res.end();}});
 const app=fs.readFileSync('assets/freehand-app.js','utf8');
 const flag=app.match(/^const writerBuildEnabled=(true|false);$/m);
@@ -15,6 +20,43 @@ const setup=async p=>{if(flag[1]==='false')await p.route('**/assets/freehand-app
 const load=p=>p.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage,{allowV2Write:true}).load());
 const count=(p,n)=>p.waitForFunction(n=>FREEHAND_DATA.createVersionedStore(localStorage,{allowV2Write:true}).load().draft?.strokes?.length===n,n);
 const select=async(p,x,y)=>{const svg=p.locator('#tap-map');await svg.scrollIntoViewIfNeeded();const q=await svg.evaluate((g,xy)=>{const a=new DOMPoint(...xy).matrixTransform(g.getScreenCTM());return [a.x,a.y]},[x,y]);await p.touchscreen.tap(...q);};
+async function validateFirstCutover(browser,width,url){
+ const c=await browser.newContext({viewport:{width,height:844},hasTouch:true,isMobile:true});
+ try{
+  const old=await c.newPage(),observer=await c.newPage(),silent=await c.newPage();
+  await setup(observer);await setup(silent);
+  // This stale page deliberately misses notifications: the locked compare must still stop it.
+  await silent.addInitScript(()=>addEventListener('storage',e=>e.stopImmediatePropagation(),true));
+  await old.goto(url+'/old-tab');
+  const draft=name=>({date:'2026-12-20',workout:name,strokes:[]});
+  const oldSave=value=>old.evaluate(value=>FREEHAND_DATA.createStore(localStorage).saveDraft(value),value);
+  assert((await oldSave(draft('legacy first observation'))).ok);
+  await observer.goto(url);await silent.goto(url);
+  const stale=(await load(silent)).writeSnapshot;
+  assert.notEqual(stale,null);
+  assert((await oldSave(draft('later legacy change'))).ok);
+  await observer.waitForFunction(()=>document.querySelector('#record').inert);
+  assert.match(await observer.locator('#storage-warning').innerText(),/另一個分頁/);
+  assert.equal(await silent.locator('#record').evaluate(e=>e.inert),false);
+  await silent.locator('#area-record [data-view=B]').click();
+  await select(silent,1040,298);
+  await silent.waitForFunction(()=>document.querySelector('#record').inert);
+  assert.match(await silent.locator('#storage-warning').innerText(),/另一個分頁/);
+  assert.equal(await silent.evaluate(()=>localStorage.getItem(FREEHAND_DATA.VERSIONED_STORAGE_KEY)),null);
+  const rawBefore=await old.evaluate(()=>Object.values(FREEHAND_DATA.KEYS).map(k=>localStorage.getItem(k)));
+  assert.equal((await load(silent)).draft.workout,'later legacy change');
+  assert.notEqual((await load(silent)).writeSnapshot,stale);
+  // A new tab observing the unmodified newer legacy state can safely cut over.
+  const fresh=await c.newPage();await setup(fresh);await fresh.goto(url);
+  await fresh.locator('#area-record [data-view=B]').click();
+  await select(fresh,1040,298);await count(fresh,1);
+  const saved=await load(fresh);
+  assert.equal(saved.draft.workout,'later legacy change');
+  assert.equal(saved.draft.strokes[0].pose,'reference-feet-v2');
+  assert.notEqual(await fresh.evaluate(()=>localStorage.getItem(FREEHAND_DATA.VERSIONED_STORAGE_KEY)),null);
+  assert.deepEqual(await old.evaluate(()=>Object.values(FREEHAND_DATA.KEYS).map(k=>localStorage.getItem(k))),rawBefore);
+ }finally{await c.close();}
+}
 async function validateShoulderUI(browser,width,url){
  const p=await browser.newPage({viewport:{width,height:844},hasTouch:true,isMobile:true});
  try{
@@ -180,5 +222,6 @@ try{for(const engine of [chromium,webkit]){
   await ctx.close();
   await validateShoulderUI(browser,width,url);
   console.log('PASS native F/B shoulder, neck, head and shared clipping · full/zoom',engine.name(),width);
+  if(width===390){await validateFirstCutover(browser,width,url);console.log('PASS old-to-v3 first-cutover stale lock/UI rejection and normal fresh cutover',engine.name(),width);}
  }}finally{await browser.close();}
 }}finally{await new Promise(ok=>server.close(ok));}})().catch(e=>{console.error(e);process.exitCode=1;});

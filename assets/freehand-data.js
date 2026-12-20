@@ -258,13 +258,16 @@
         setItem:(key,value)=>values.set(key,value),
         removeItem:key=>values.set(key,null)
       });
-      return {original,saved,conflict,values,inner};
+      // Before the first v3 envelope, the editor rendered the legacy keys.
+      // A stale writer must not treat all pre-cutover states as the same null.
+      const observation=original!==null?original:legacy.some(raw=>raw!==null)?JSON.stringify(legacy):null;
+      return {original,observation,saved,conflict,values,inner};
     }
     function load() {
       try {
-        const {original,conflict,inner} = transaction();
+        const {observation,conflict,inner} = transaction();
         const read = inner.load();
-        const data = allowV2Write ? {...read,writeSnapshot:original}
+        const data = allowV2Write ? {...read,writeSnapshot:observation}
           : hasReadOnlyV2(read)?{...read,readOnlyV2:true}:read;
         return conflict ? {...data,blocked:[...data.blocked,VERSIONED_STORAGE_KEY],legacyConflict:true} : data;
       } catch (_) {
@@ -273,10 +276,10 @@
     }
     function mutate(method,value,writeSnapshot) {
       try {
-        const {original,saved,conflict,values,inner} = transaction();
-        // Writer callers supply the exact raw state they rendered, including null on first load.
+        const {original,observation,saved,conflict,values,inner} = transaction();
+        // Writer callers supply the exact observed state; null means empty pre-cutover storage.
         // Compare inside the lock, before touching either a draft or an entry.
-        if(allowV2Write&&(writeSnapshot===undefined||writeSnapshot!==original))fail('STALE_WRITE_SNAPSHOT');
+        if(allowV2Write&&(writeSnapshot===undefined||writeSnapshot!==observation))fail('STALE_WRITE_SNAPSHOT');
         if (conflict) fail('偵測到舊版另有變更，已停止儲存；請保留兩個版本的備份。');
         // The v3 envelope is one write: do not replace it if either active payload is unreadable.
         const data=inner.load();
@@ -285,7 +288,7 @@
         const result = inner[method](value);
         if (!result.ok) return result;
         const active = keys.map(key => values.get(key));
-        if (sameRaw(saved.active,active)) return allowV2Write?{...result,writeSnapshot:original}:result;
+        if (sameRaw(saved.active,active)) return allowV2Write?{...result,writeSnapshot:observation}:result;
         const payload = JSON.stringify({v:3,legacy:saved.legacy,active});
         if (storage.getItem(VERSIONED_STORAGE_KEY) !== original || !sameRaw(saved.legacy,readRaw())) fail('資料已在其他分頁變更，已停止儲存；請保留備份。');
         storage.setItem(VERSIONED_STORAGE_KEY,payload);

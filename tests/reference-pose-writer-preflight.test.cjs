@@ -77,3 +77,41 @@ test('queued changes from a stale page never adopt a concurrent page state',asyn
  assert.deepEqual(w.load().entries,[]);
  assert.equal(one.currentSnapshot(),null);
 });
+
+test('first v3 cutover rejects stale legacy draft or entry observations, preserving both raw keys',async()=>{
+ for(const key of ['draft','entries']){
+  const s=storage(), old=D.createStore(s), writer=D.createLockedVersionedStore(s,locks,{allowV2Write:true});
+  assert.ok(old.saveDraft(legacy).ok);
+  const observed=writer.load(), session=D.createPoseWriteSession(writer,observed.writeSnapshot);
+  if(key==='draft')assert.ok(old.saveDraft({...legacy,workout:'legacy last update'}).ok);
+  else {
+   assert.ok(old.saveEntry({...legacy,id:'legacy-last-entry'}).ok);
+   assert.ok(old.saveDraft(legacy).ok); // Isolate history changes from the draft key.
+  }
+  const before=Object.values(D.KEYS).map(k=>s.getItem(k));
+  assert.notEqual(writer.load().writeSnapshot,observed.writeSnapshot);
+  assert.equal((await session.saveDraft({...observed.draft,workout:'stale writer'})).error,'STALE_WRITE_SNAPSHOT');
+  assert.equal(s.getItem(D.VERSIONED_STORAGE_KEY),null);
+  assert.deepEqual(Object.values(D.KEYS).map(k=>s.getItem(k)),before);
+  assert.deepEqual(writer.load().draft,old.load().draft);
+  assert.deepEqual(writer.load().entries,old.load().entries);
+ }
+});
+test('unchanged legacy observation supports no-op and first v3 write without modifying raw legacy',async()=>{
+ const s=storage(), old=D.createStore(s), writer=D.createLockedVersionedStore(s,locks,{allowV2Write:true});
+ assert.ok(old.saveEntry({...legacy,id:'existing'}).ok);
+ assert.ok(old.saveDraft(legacy).ok);
+ const before=Object.values(D.KEYS).map(k=>s.getItem(k)), observed=writer.load();
+ assert.notEqual(observed.writeSnapshot,null);
+ const noOp=await writer.saveDraft(observed.draft,observed.writeSnapshot);
+ assert.ok(noOp.ok);
+ assert.equal(noOp.writeSnapshot,observed.writeSnapshot);
+ assert.equal(s.getItem(D.VERSIONED_STORAGE_KEY),null);
+ const updated={...legacy,workout:'edit after exact observation'};
+ const current=await writer.saveDraft(updated,noOp.writeSnapshot);
+ assert.ok(current.ok);
+ assert.equal(current.writeSnapshot,s.getItem(D.VERSIONED_STORAGE_KEY));
+ assert.deepEqual(writer.load().draft,updated);
+ assert.deepEqual(writer.load().entries,old.load().entries);
+ assert.deepEqual(Object.values(D.KEYS).map(k=>s.getItem(k)),before);
+});
