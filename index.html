@@ -2,7 +2,7 @@
 <body><main>
 <header><h1 id="title">痠痛記錄</h1><button id="language" type="button">EN</button></header>
 <nav id="navigation" aria-label="頁面"><button data-tab="record" type="button">記錄</button><button data-tab="trend" type="button">趨勢</button><button data-tab="history" type="button">總結</button></nav>
-<p id="status" role="status" aria-live="polite"></p><div id="storage-warning" role="alert" hidden></div>
+<p id="status" role="status" aria-live="polite"></p><div id="storage-warning" role="alert" hidden></div><section id="storage-recovery" class="card" hidden aria-labelledby="storage-recovery-title"><h2 id="storage-recovery-title"></h2><p id="storage-recovery-help"></p><div class="toolbar"><button type="button" id="export-recovery-current"></button><button type="button" id="export-recovery-previous"></button></div></section>
 <section id="record" aria-labelledby="record-title"><h2 id="record-title" class="sr">畫出痠痛範圍</h2>
 <div id="record-method" class="toolbar"><button type="button" data-record-method="area" class="on">點選部位</button><button type="button" data-record-method="draw">手繪</button></div><div id="area-record"><div hidden><span id="tap-eyebrow"></span><span id="tap-title"></span><button id="tap-language" type="button"></button></div><div class="views" id="tap-views" role="group" aria-label="人體方向"><button type="button" data-view="F" aria-pressed="true">正面</button><button type="button" data-view="B" aria-pressed="false">背面</button><button id="tap-map-zoom" type="button" aria-controls="tap-zoom-options" aria-expanded="false">局部放大</button></div>
 <div id="tap-zoom-options" class="row" role="group" aria-label="放大部位" hidden></div>

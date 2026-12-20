@@ -124,11 +124,16 @@
     if (Array.isArray(value)) return {entries:legacyList(value),drawEntries:[]};
     if (!record(value)) fail('備份格式不正確。');
     if (value.v === undefined || value.v === 1) return {entries:legacyList(value.entries),drawEntries:[]};
-    if (value.v !== 2) fail('不支援此備份版本。');
+    if (value.v !== 2 && value.v !== 3) fail('不支援此備份版本。');
     return {entries:legacyList(value.entries),drawEntries:mergeEntries([],value.drawEntries),...(own(value,'drawDraft') ? {drawDraft:validateDraft(value.drawDraft)} : {})};
   }
   function makeBackup(legacyEntries,drawEntries,drawDraft) {
-    return {v:2,entries:mergeLegacy([],legacyEntries),drawEntries:mergeEntries([],drawEntries),...(drawDraft === undefined ? {} : {drawDraft:validateDraft(drawDraft)})};
+    const entries = mergeLegacy([],legacyEntries), saved = mergeEntries([],drawEntries);
+    const draft = drawDraft === undefined ? undefined : validateDraft(drawDraft);
+    const hasNewMetadata = entry => entry.strokes.some(item => own(item,'area') || own(item,'pose'));
+    // Older v2 readers silently strip these fields. Mark affected backups so they refuse the file instead.
+    const v = saved.some(hasNewMetadata) || (draft !== undefined && hasNewMetadata(draft)) ? 3 : 2;
+    return {v,entries,drawEntries:saved,...(draft === undefined ? {} : {drawDraft:draft})};
   }
   function trend(entries,part) {
     const selector=record(part)&&own(part,'location')?validateLocation(part.location):null;
@@ -223,5 +228,60 @@
     }
     return Object.freeze({load,saveDraft,saveEntry,importBackup,deleteEntry});
   }
-  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore});
+  const VERSIONED_STORAGE_KEY = 'bodymap.draw.v3';
+  // Keep both v2 values untouched. They are also the exact cutover snapshot: the
+  // old app can modify its draft without changing the v2 main revision.
+  function createVersionedStore(storage) {
+    const keys = [KEYS.entries,KEYS.draft];
+    const validRaw = value => Array.isArray(value) && value.length === 2 && value.every(raw => raw === null || typeof raw === 'string');
+    function readRaw() { return keys.map(key => storage.getItem(key)); }
+    function transaction() {
+      const original = storage.getItem(VERSIONED_STORAGE_KEY);
+      const legacy = readRaw();
+      const saved = original === null ? {v:3,legacy,active:legacy} : JSON.parse(original);
+      if (!record(saved) || saved.v !== 3 || !validRaw(saved.legacy) || !validRaw(saved.active)) fail('儲存格式不正確。');
+      const conflict = saved.legacy.some((raw,index) => raw !== legacy[index]);
+      const values = new Map(keys.map((key,index) => [key,saved.active[index]]));
+      const inner = createStore({
+        getItem:key=>values.get(key),
+        setItem:(key,value)=>values.set(key,value),
+        removeItem:key=>values.set(key,null)
+      });
+      return {original,saved,conflict,values,inner};
+    }
+    function load() {
+      try {
+        const {conflict,inner} = transaction();
+        const data = inner.load();
+        return conflict ? {...data,blocked:[...data.blocked,VERSIONED_STORAGE_KEY],legacyConflict:true} : data;
+      } catch (_) {
+        return {entries:[],draft:emptyDraft(),importedLegacy:[],blocked:[VERSIONED_STORAGE_KEY]};
+      }
+    }
+    function mutate(method,value) {
+      try {
+        const {original,saved,conflict,values,inner} = transaction();
+        if (conflict) fail('偵測到舊版另有變更，已停止儲存；請保留兩個版本的備份。');
+        // Do not seed the new namespace using incomplete/unreadable old data.
+        if (original === null && inner.load().blocked.length) fail('無法安全讀取舊版資料，已停止儲存。');
+        const result = inner[method](value);
+        if (!result.ok) return result;
+        const active = keys.map(key => values.get(key));
+        if (sameRaw(saved.active,active)) return result;
+        const payload = JSON.stringify({v:3,legacy:saved.legacy,active});
+        if (storage.getItem(VERSIONED_STORAGE_KEY) !== original || !sameRaw(saved.legacy,readRaw())) fail('資料已在其他分頁變更，已停止儲存；請保留備份。');
+        storage.setItem(VERSIONED_STORAGE_KEY,payload);
+        return result;
+      } catch(error) { return {ok:false,error:error.message}; }
+    }
+    function sameRaw(expected, actual) { return expected.every((raw,index)=>raw===actual[index]); }
+    function legacyBackup() {
+      const raw = readRaw();
+      const data = createStore({getItem:key=>raw[keys.indexOf(key)],setItem:()=>fail('備份只讀。')}).load();
+      if (data.blocked.length || !sameRaw(raw,readRaw())) fail('無法安全備份舊版儲存資料。');
+      return makeBackup(data.importedLegacy,data.entries,data.draft);
+    }
+    return Object.freeze({load,legacyBackup,...Object.fromEntries(['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,value=>mutate(method,value)]))});
+  }
+  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore,createVersionedStore,VERSIONED_STORAGE_KEY});
 });

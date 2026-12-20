@@ -18,11 +18,17 @@
 #area-record .views,#tap-zoom-options{justify-content:center;margin:6px 0}
 #area-record button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accentText)}
 #tap-map{display:block;width:100%;height:clamp(280px,59dvh,600px);background:var(--card);border:1px solid var(--line);border-radius:12px;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
-#tap-map>path:first-of-type{fill:var(--tint);stroke:var(--ink)}
+#tap-map{--tap-skin:#fcebdc;--tap-contour:#72594c;--tap-mark:#d68286;--tap-mark-edge:#91474f}
+@media(prefers-color-scheme:dark){
+ #tap-map{--tap-skin:#a17360;--tap-contour:#dfb299;--tap-mark:#ffdcd0;--tap-mark-edge:var(--tap-mark)}
+}
+#tap-map>path:first-of-type{fill:var(--tap-skin);stroke:var(--tap-contour)}
 #tap-map .selection{fill:transparent;stroke:none;pointer-events:none}
 #tap-map .on-body{pointer-events:none}
-#tap-map .selected-mark,#tap-map .recorded-freehand{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-#tap-map .selected-mark{opacity:.8}
+#tap-map .selected-mark,#tap-map .selected-mark-edge,#tap-map .recorded-freehand{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#tap-map .selected-mark{stroke:var(--tap-mark)}
+#tap-map .selected-mark-edge{stroke:var(--tap-mark-edge);stroke-width:calc(var(--mark-width,8px) + var(--mark-edge-extra,4px))}
+@media(prefers-color-scheme:dark){#tap-map .selected-mark-edge{display:none}}
 #tap-map .recorded-freehand{opacity:.7}
 #tap-tip,#tap-feedback,#tap-limit,#tap-head-notice{color:var(--mut);font-size:13px}
 #area-record .tools{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
@@ -34,10 +40,10 @@
 #tap-head-notice.cue-docked{pointer-events:none}
 body:has(#tap-candidates.cue-docked:not([hidden])) #tap-head-notice.cue-docked{visibility:hidden}
 
-/* Display-only minimum width on small/touch layouts; stored geometry is unchanged.
-   Non-scaling stroke prevents a thick band covering neighbors when zoomed. */
+/* Screen-scaled display width on small/touch layouts; stored geometry is unchanged. */
 @media(max-width:600px),(pointer:coarse){
  #tap-map .selected-mark{stroke-width:var(--mobile-mark-width,18px);vector-effect:none}
+ #tap-map .selected-mark-edge{stroke-width:calc(var(--mobile-mark-width,18px) + var(--mark-edge-extra,4px))}
  .summary-map .area-paint,#drawing .area-paint{stroke-width:4.5px;vector-effect:non-scaling-stroke}
  #tap-map>path:first-of-type{stroke-width:var(--mobile-outline-width,5px);vector-effect:none}
 }

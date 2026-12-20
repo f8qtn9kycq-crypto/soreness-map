@@ -74,13 +74,30 @@ function mount(root=document, options={}) {
   }
   window.addEventListener('resize',()=>{fitCue($('candidates'));fitCue($('head-notice'));});
   let expanded=false;
-  function syncMarkWidth(){const m=svg.getScreenCTM();if(!m)return;const scale=Math.hypot(m.a,m.b);svg.style.setProperty('--mobile-outline-width',(1.5/scale)+'px');svg.querySelectorAll('.selected-mark').forEach(p=>p.style.setProperty('--mobile-mark-width',p.dataset.mark.includes(':traps:')?12/scale:Math.min(10/scale,Math.max(6/scale,Number(p.getAttribute('stroke-width')||8)*1.3))+'px'));}
+  function syncMarkWidth(){
+    const m=svg.getScreenCTM();if(!m)return;
+    const scale=Math.hypot(m.a,m.b);if(!scale)return;
+    svg.style.setProperty('--mobile-outline-width',(1.5/scale)+'px');
+    svg.style.setProperty('--mark-edge-extra',(2/scale)+'px');
+    svg.querySelectorAll('.selected-mark').forEach(p=>{
+      const width=Number(p.getAttribute('stroke-width')||8);
+      const group=p.closest('.tap-mark-pair')||p;
+      group.style.setProperty('--mark-width',width+'px');
+      group.style.setProperty('--mobile-mark-width',(p.dataset.mark.includes(':traps:')?12/scale:Math.min(10/scale,Math.max(6/scale,width*1.3)))+'px');
+    });
+  }
   window.addEventListener('resize',syncMarkWidth);
   function repaintSelection(restoreFocus=false){
     for(const {r,shape} of pathList) shape.setAttribute('aria-selected',String([...selected.values()].some(item=>key(item)===key(r))));
-    selectionLayer.replaceChildren(...(recordedSelections||[...selected.values()]).filter(r=>r.view===view&&r.mark).map(r=>make('path',{
-      class:'selected-mark',d:r.mark,'data-mark':selectionKey(r),...(options.color?{stroke:options.color(r.severity??7),'stroke-width':(r.width||8/window.FREEHAND_ART.get(view).box[2])*window.FREEHAND_ART.get(view).box[2]}:{})
-    })));
+    selectionLayer.replaceChildren(...(recordedSelections||[...selected.values()]).filter(r=>r.view===view&&r.mark).map(r=>{
+      const mark=make('path',{class:'selected-mark',d:r.mark,'data-mark':selectionKey(r)});
+      if(!options.outlineAreaMarks)return mark;
+      const width=r.width? r.width*window.FREEHAND_ART.get(view).box[2] : 8;
+      mark.setAttribute('stroke-width',width);
+      const pair=make('g',{class:'tap-mark-pair'});
+      pair.append(make('path',{class:'selected-mark-edge',d:r.mark,'aria-hidden':'true'}),mark);
+      return pair;
+    }));
     syncMarkWidth();
     const root=$('selected'), items=[...selected.values()];
     root.replaceChildren();

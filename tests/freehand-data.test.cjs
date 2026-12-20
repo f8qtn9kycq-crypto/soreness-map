@@ -81,7 +81,7 @@ test('v1、無版本包裝與純陣列維持相容，舊別名依既有對照轉
   for (const payload of [[source],{v:1,entries:[source]},{entries:[source]}]) {
     assert.deepEqual(D.parseBackup(payload),{entries:[legacy({parts:{'jKnee.R':{s:3,t:['pain'],n:'保留'}}})],drawEntries:[]});
   }
-  for (const payload of [{v:3,entries:[],drawEntries:[]},{v:2,entries:[]},{v:1,entries:[legacy(),legacy()]},{v:1,entries:[legacy({parts:{'knee.R':{s:3,t:[],n:''},'jKnee.R':{s:4,t:[],n:''}}})]}]) assert.throws(() => D.parseBackup(payload));
+  for (const payload of [{v:4,entries:[],drawEntries:[]},{v:2,entries:[]},{v:1,entries:[legacy(),legacy()]},{v:1,entries:[legacy({parts:{'knee.R':{s:3,t:[],n:''},'jKnee.R':{s:4,t:[],n:''}}})]}]) assert.throws(() => D.parseBackup(payload));
   assert.throws(() => D.parseBackup({v:1,entries:[legacy({parts:{'jKnee.R':{s:3,t:['unknown'],n:''}}})]}));
 });
 test('相同繪圖 ID 同內容去重、異內容整批拒絕，不因屬性順序改變誤判', () => {
