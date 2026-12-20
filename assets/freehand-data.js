@@ -262,8 +262,8 @@
       try {
         const {original,saved,conflict,values,inner} = transaction();
         if (conflict) fail('偵測到舊版另有變更，已停止儲存；請保留兩個版本的備份。');
-        // Do not seed the new namespace using incomplete/unreadable old data.
-        if (original === null && inner.load().blocked.length) fail('無法安全讀取舊版資料，已停止儲存。');
+        // The v3 envelope is one write: do not replace it if either active payload is unreadable.
+        if (inner.load().blocked.length) fail('無法安全讀取既有資料，已停止儲存。');
         const result = inner[method](value);
         if (!result.ok) return result;
         const active = keys.map(key => values.get(key));
@@ -283,5 +283,28 @@
     }
     return Object.freeze({load,legacyBackup,...Object.fromEntries(['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,value=>mutate(method,value)]))});
   }
-  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore,createVersionedStore,VERSIONED_STORAGE_KEY});
+  const STORAGE_LOCK_NAME = 'bodymap.draw.v3-write';
+  function createLockedVersionedStore(storage,locks) {
+    const local = createVersionedStore(storage);
+    async function mutate(method,value) {
+      if (!locks || typeof locks.request !== 'function') {
+        return {ok:false,error:'此瀏覽器無法安全協調分頁儲存；請下載備份。'};
+      }
+      try {
+        // Capture the user's input immediately, not later when a queued lock is granted.
+        const snapshot = structuredClone(value);
+        return await locks.request(STORAGE_LOCK_NAME,{mode:'exclusive'},lock => {
+          if (!lock) fail('無法取得安全儲存鎖；請下載備份再重試。');
+          // The entire fresh read, validation, and write happen under the same lock.
+          return local[method](snapshot);
+        });
+      } catch (_) {
+        return {ok:false,error:'無法取得安全儲存鎖或保留變更；請下載備份再重試。'};
+      }
+    }
+    return Object.freeze({load:local.load,legacyBackup:local.legacyBackup,...Object.fromEntries(
+      ['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,value=>mutate(method,value)])
+    )});
+  }
+  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore,createVersionedStore,createLockedVersionedStore,VERSIONED_STORAGE_KEY,STORAGE_LOCK_NAME});
 });

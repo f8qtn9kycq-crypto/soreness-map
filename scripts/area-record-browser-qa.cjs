@@ -1,4 +1,5 @@
 'use strict';
+const storageIdle=require('./qa-storage-idle.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const url=new URL(process.env.APP_URL||'http://127.0.0.1:8783/');url.search='';
@@ -12,7 +13,7 @@ const profiles=[[320,640],[390,844],[412,915],[430,900],[900,430]];
  const xy=async(x,y)=>{await svg.scrollIntoViewIfNeeded();return svg.evaluate((s,xy)=>{const p=new DOMPoint(...xy).matrixTransform(s.getScreenCTM());return[p.x,p.y]},[x,y]);};
  await svg.evaluate(g=>g.addEventListener('pointerup',e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(g.getScreenCTM().inverse());g.dataset.lastInside=String(g.querySelector(':scope>path').isPointInFill(q));}));
  const tap=async(x,y)=>page.touchscreen.tap(...await xy(x,y));
- const draft=()=>page.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage).load().draft);
+ const draft=async()=>{await storageIdle(page);return page.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage).load().draft);};
  const clear=async()=>{if((await draft()).strokes.length)await page.locator('#clear').click();};
  const choose=async(key,x,y)=>{await clear();await tap(x,y);const d=await draft();assert.equal(d.strokes.length,1,JSON.stringify({engine:engine.name(),width,height,key,choices:await candidates.innerText(),feedback:await page.locator('#tap-feedback').innerText(),status:await page.locator('#status').innerText(),localStatus:await page.locator('#tap-status').innerText()}));assert.equal(d.strokes[0].area.key,key);assert.equal(d.strokes[0].severity,null);assert.equal(await candidates.isVisible(),false);assert.equal(await page.locator('#editor').isVisible(),false);return d.strokes[0];};
  // All four neck/shoulder contours: a shoulder tap or outer-neck tap selects
@@ -62,7 +63,7 @@ const profiles=[[320,640],[390,844],[412,915],[430,900],[900,430]];
  await page.locator('#save').click();assert(await page.locator('#editor').isVisible());assert.match(await page.locator('#severity-value').innerText(),/未評分/);assert.equal(await page.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage).load().entries.length),0);
  await page.locator('#severity').press('Home');await page.locator('#close-editor').click();before=await draft();await page.reload();assert.deepEqual(await draft(),before);assert.equal(await page.locator('#editor').isVisible(),false);
  await page.locator('[data-tab=history]').click();assert.equal(await page.locator('#summary-current .paint').count(),2);assert.match(await page.locator('#summary-current').innerText(),/0\/10/);
- await page.locator('[data-tab=record]').click();await page.locator('[data-action=select]').nth(1).click();await page.locator('#severity').fill('7');await page.locator('#close-editor').click();await page.locator('#save').click();await page.reload();await page.locator('[data-tab=history]').click();assert.equal(await page.locator('#history-list .paint').count(),2);
+ await page.locator('[data-tab=record]').click();await page.locator('[data-action=select]').nth(1).click();await page.locator('#severity').fill('7');await page.locator('#close-editor').click();await page.locator('#save').click();await storageIdle(page);await page.reload();await page.locator('[data-tab=history]').click();assert.equal(await page.locator('#history-list .paint').count(),2);
  const saved=await page.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage).load().entries);assert.deepEqual(saved[0].strokes.map(s=>s.severity),[0,7]);
  await page.locator('#backup-options').evaluate(e=>e.open=true);const dl=page.waitForEvent('download');await page.locator('#export-all').click();const file=await dl;const backup=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert.deepEqual(backup.drawEntries,saved);
  await page.setInputFiles('#import-file',{name:'roundtrip.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});await page.waitForFunction(()=>!document.querySelector('#import-file').value);assert.deepEqual(await page.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage).load().entries),saved);

@@ -1,4 +1,5 @@
 'use strict';
+const storageIdle=require('./qa-storage-idle.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const modulePath=process.env.PLAYWRIGHT_MODULE_PATH||'playwright';
 const {chromium,webkit}=require(modulePath);
@@ -22,7 +23,7 @@ const near=(a,b)=>b.every((v,i)=>Math.abs(v-a[i])<=8);
      await g.scrollIntoViewIfNeeded();
      const xy=await g.evaluate((svg,xy)=>{const q=new DOMPoint(...xy).matrixTransform(svg.getScreenCTM());return[q.x,q.y]},[x,y]);
      await page.touchscreen.tap(...xy);
-     const original=await page.evaluate(key=>localStorage.getItem(key),draftKey);
+     await storageIdle(page);const original=await page.evaluate(key=>localStorage.getItem(key),draftKey);
      assert.equal(JSON.parse(JSON.parse(original).active[1]).draft.strokes.length,1);
      for(const severity of [0,5,7,10]){
       const raw=await page.evaluate(({key,original,severity})=>{

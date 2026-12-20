@@ -125,3 +125,48 @@ test('舊分支備份遇到損壞原值拒絕，不偽造空白備份',()=>{
  assert.throws(()=>next.legacyBackup(),/無法安全備份/);
  assert.deepEqual([...storage.map],raw);
 });
+test('安全儲存鎖不可用時所有新版變更拒絕，不寫入；仍可讀取與備份',async()=>{
+ const storage=new MapStorage(), previous=D.createStore(storage);
+ const {area: ignored,...old}=s;assert(previous.saveEntry({...draft,id:'old',strokes:[old]}).ok);
+ const before=[...storage.map];
+ for(const locks of [undefined,{request:()=>Promise.reject(Error('denied'))},{request:(_n,_o,cb)=>cb(null)}]){
+   const current=D.createLockedVersionedStore(storage,locks);
+   assert.equal(current.load().entries[0].id,'old');
+   assert.equal(current.legacyBackup().drawEntries[0].id,'old');
+   for(const action of [current.saveDraft(draft),current.saveEntry({...draft,id:'new'}),current.deleteEntry('old'),current.importBackup({v:1,entries:[]})]){
+     assert.equal((await action).ok,false);
+   }
+   assert.deepEqual([...storage.map],before);
+ }
+});
+test('新版變更排隊時固定輸入，進鎖後才開始讀取和寫入',async()=>{
+ const storage=new MapStorage(), requests=[];
+ const locks={request(name,options,fn){assert.equal(name,D.STORAGE_LOCK_NAME);assert.deepEqual(options,{mode:'exclusive'});return new Promise(resolve=>requests.push(()=>resolve(fn({name}))))}};
+ const current=D.createLockedVersionedStore(storage,locks);
+ const editable={...draft,workout:'before'}, pending=current.saveDraft(editable);
+ editable.workout='mutated';
+ const saved=current.saveEntry({...draft,id:'saved'}), autosave=current.saveDraft({...draft,workout:'later'});
+ assert.deepEqual([...storage.map],[]);
+ requests.shift()();assert((await pending).ok);assert.equal(current.load().draft.workout,'before');
+ requests.shift()();assert((await saved).ok);
+ requests.shift()();assert((await autosave).ok);
+ assert.deepEqual(current.load().entries.map(e=>e.id),['saved']);
+ assert.equal(current.load().draft.workout,'later');
+});
+test('現有 v3 歷史或草稿不合法時，封鎖全部變更且原始封套逐位元保留',async()=>{
+ const locks={request:async(name,{mode},callback)=>callback({name,mode})};
+ for(const index of [0,1]){
+   const storage=new MapStorage(), current=D.createLockedVersionedStore(storage,locks);
+   assert((await current.saveEntry({...draft,id:'saved'})).ok);
+   assert((await current.saveDraft(draft)).ok);
+   const envelope=JSON.parse(storage.getItem(D.VERSIONED_STORAGE_KEY));
+   envelope.active[index]='{broken';
+   storage.setItem(D.VERSIONED_STORAGE_KEY,JSON.stringify(envelope));
+   const before=[...storage.map];
+   assert.deepEqual(current.load().blocked,[index===0?D.KEYS.entries:D.KEYS.draft]);
+   for(const result of [current.saveDraft(draft),current.saveEntry({...draft,id:'new'}),current.deleteEntry('saved'),current.importBackup({v:1,entries:[]})]){
+     assert.equal((await result).ok,false);
+   }
+   assert.deepEqual([...storage.map],before);
+ }
+});

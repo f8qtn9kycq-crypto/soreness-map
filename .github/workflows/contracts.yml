@@ -39,6 +39,7 @@ jobs:
           git show FETCH_HEAD:assets/freehand-data.js > "$DEPLOYED_V2_CODEC"
           DEPLOYED_V2_CODEC="$DEPLOYED_V2_CODEC" node scripts/versioned-storage-browser-qa.cjs
           node scripts/storage-recovery-ui-qa.cjs
+          node scripts/locked-record-ui-qa.cjs
           APP_URL=http://127.0.0.1:8770/ node scripts/feet-pose-compat-qa.cjs
           node scripts/feet-browser-qa.cjs
           node scripts/mobile-line-pixels-qa.cjs
