@@ -238,7 +238,7 @@ $('export-recovery-previous').addEventListener('click',()=>recoveryBackup(true))
 $('export-csv').addEventListener('click',()=>download('soreness-drawing-'+today()+'.csv',D.csv(S.entries,$('csv-text').checked),'text/csv;charset=utf-8'));
 $('import-file').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>50*1024*1024)throw Error('Too large');const parsed=D.parseBackup(JSON.parse(await file.text()));if(parsed.drawDraft&&(S.draft.strokes.length||S.draft.workout.length)&&JSON.stringify(parsed.drawDraft)!==JSON.stringify(S.draft)&&!confirm(S.lang==='zh'?'匯入將取代目前草稿。請先下載草稿備份；是否繼續？':'Import will replace the current draft. Back it up first. Continue?'))return;if(!parsed.drawDraft)parsed.drawDraft=copy(S.draft);await commitRecord(async()=>{const r=await store.importBackup(parsed);if(!r.ok)throw Error(r.error||'Import failed');reload();S.selected=null;S.undo=[];render();$('backup-status').textContent=t('imported');});}catch{$('backup-status').textContent=t('invalid');}finally{event.target.value='';}});
 document.addEventListener('click',event=>{
- const method=event.target.closest('[data-record-method]');if(method){recordMethod=method.dataset.recordMethod;S.selected=null;renderRecord();return;}
+ const method=event.target.closest('[data-record-method]');if(method){recordMethod=method.dataset.recordMethod;S.selected=null;renderRecord();(recordMethod==='area'?$('tap-map-zoom'):$('drawing')).focus({preventScroll:true});return;}
  const tab=event.target.closest('[data-tab]');if(tab){S.tab=tab.dataset.tab;render();return;}
  if(event.target.closest('[data-trend-record]')){S.tab='record';render();return;}
  const summaryStroke=event.target.closest('[data-summary-stroke]');if(summaryStroke){S.tab='record';render();selectStroke(summaryStroke.dataset.summaryStroke);$('severity').focus({preventScroll:true});return;}
@@ -262,7 +262,7 @@ if(window.AREA_TAP&&hasArt)areaMap=window.AREA_TAP.mount($('area-record'),{
  paint(view){const a=A.get(view,recordPose());return strokesMarkup(displayStrokes(S.draft.strokes.filter(s=>!s.area)),view,a,'tap-body-clip');},
  canAdd(){if(S.draft.strokes.length<200)return true;announce(S.lang==='zh'?'本次已達200筆上限。':'Maximum 200 strokes per entry.');return false;},
  onView(view){S.view=view;S.camera=null;},
- onDraw(){recordMethod='draw';renderRecord();},
+ onDraw(){recordMethod='draw';renderRecord();$('drawing').focus({preventScroll:true});},
  onToggle(region,adding){
    const same=S.draft.strokes.filter(s=>s.area?.key===[region.view,region.side,region.id,region.zone||'whole',...(region.lane?[region.lane]:[])].join(':'));
    if(!adding&&same.length>1){selectStroke(same.at(-1).id);return;}

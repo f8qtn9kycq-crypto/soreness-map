@@ -571,6 +571,8 @@ function mount(root=document, options={}) {
       }else feedback(t('outside'));
       return;
     }
+    const tapMatrix=svg.getScreenCTM();
+    const centerCore=p.y<250?6:Math.min(4,1.3/Math.hypot(tapMatrix?.a??1,tapMatrix?.b??0));
     if(splitNeck){
       const axis=view==='F'?320:1143,side=p.x<axis?(view==='F'?'R':'L'):(view==='F'?'L':'R');
       const neck=pathList.find(h=>h.r.neckSideSurface&&h.r.side===side),shoulder=pathList.find(h=>h.r.splitShoulder&&h.r.side===side);
@@ -578,7 +580,9 @@ function mount(root=document, options={}) {
       if(neck&&shoulder&&Math.abs(p.y-266)<=pad&&neck.shape.isPointInFill(pointAt(p.x,264))&&shoulder.shape.isPointInFill(pointAt(p.x,268))){
         candidates.replaceChildren(...[shoulder,neck].map(h=>node('button',name(h.r),()=>selectHit(h,null,true))),node('button',lang==='zh'?'取消':'Cancel',()=>{candidates.hidden=true;feedback();$('map-zoom').focus();}));candidates.hidden=false;feedback(t('pick'));return;
       }
-      if(neck&&neck.shape.isPointInFill(p)){selectHit(neck,p);return;}
+      const center=pathList.find(h=>h.r.id==='neckBase');
+      const inCenterCore=center&&Math.abs(p.x-axis)<=centerCore&&center.shape.isPointInFill(p);
+      if(neck&&neck.shape.isPointInFill(p)&&!inCenterCore){selectHit(neck,p);return;}
     }
     const outerNeck=pathList.find(hit=>hit.neckShape&&p.y<270&&hit.neckShape.isPointInFill(p));
     if(outerNeck){selectHit(outerNeck,p);return;}
@@ -586,8 +590,6 @@ function mount(root=document, options={}) {
     const foot=hits.find(({r})=>r.footSurface);if(foot&&p.y>=1362){selectHit(foot,p);return;}
     // At the upper edge, avoid eating a side-neck tap that already hits the
     // actual neck landmark. The clear lower center still selects directly.
-    const tapMatrix=svg.getScreenCTM();
-    const centerCore=p.y<250?6:Math.min(4,1.3/Math.hypot(tapMatrix?.a??1,tapMatrix?.b??0));
     if(p.y<319&&Math.abs(p.x-(view==='F'?320:1143))>centerCore&&hits.some(({r})=>r.id==='scm'||r.id==='jNeck')){
       hits=hits.filter(({r})=>r.id!=='neckBase');
     }
