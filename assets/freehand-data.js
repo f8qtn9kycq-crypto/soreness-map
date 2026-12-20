@@ -48,7 +48,7 @@
   function stroke(value, saved) {
     if (!record(value) || !safeId(value.id) || !VIEWS.includes(value.view) || value.artVersion !== 'surface-v1') fail('筆畫識別或人體圖版本不正確。');
     if (!Array.isArray(value.points) || value.points.length < 1 || value.points.length > 2000) fail('每筆畫需要 1 至 2000 個座標。');
-    if(own(value,'pose')&&value.pose!=='reference-feet-v1')fail('足部圖形版本不正確。');
+    if(own(value,'pose')&&!['reference-feet-v1','reference-feet-v2'].includes(value.pose))fail('足部圖形版本不正確。');
     const points = value.points.map(point => {
       if (!Array.isArray(point) || point.length !== 2 || point.some(n => typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 1)) fail('筆畫座標必須介於 0 與 1。');
       return [...point];
@@ -231,6 +231,17 @@
   const VERSIONED_STORAGE_KEY = 'bodymap.draw.v3';
   // Keep both v2 values untouched. They are also the exact cutover snapshot: the
   // old app can modify its draft without changing the v2 main revision.
+  const READER_ONLY_MESSAGE='V2_POSE_READ_ONLY';
+  const containsV2 = entry => entry?.strokes?.some(s=>s.pose==='reference-feet-v2') === true;
+  const hasReadOnlyV2 = value => containsV2(value?.draft)||value?.entries?.some(containsV2)===true;
+  function introducesV2(method,value){
+    if(method==='saveDraft'||method==='saveEntry')return containsV2(value);
+    if(method==='importBackup'){
+      const data=parseBackup(record(value)&&!own(value,'v')&&own(value,'drawEntries')?{v:2,...value}:value);
+      return containsV2(data.drawDraft)||data.drawEntries.some(containsV2);
+    }
+    return false;
+  }
   function createVersionedStore(storage) {
     const keys = [KEYS.entries,KEYS.draft];
     const validRaw = value => Array.isArray(value) && value.length === 2 && value.every(raw => raw === null || typeof raw === 'string');
@@ -252,7 +263,8 @@
     function load() {
       try {
         const {conflict,inner} = transaction();
-        const data = inner.load();
+        const read = inner.load();
+        const data = hasReadOnlyV2(read)?{...read,readOnlyV2:true}:read;
         return conflict ? {...data,blocked:[...data.blocked,VERSIONED_STORAGE_KEY],legacyConflict:true} : data;
       } catch (_) {
         return {entries:[],draft:emptyDraft(),importedLegacy:[],blocked:[VERSIONED_STORAGE_KEY]};
@@ -263,7 +275,9 @@
         const {original,saved,conflict,values,inner} = transaction();
         if (conflict) fail('偵測到舊版另有變更，已停止儲存；請保留兩個版本的備份。');
         // The v3 envelope is one write: do not replace it if either active payload is unreadable.
-        if (inner.load().blocked.length) fail('無法安全讀取既有資料，已停止儲存。');
+        const data=inner.load();
+        if (data.blocked.length) fail('無法安全讀取既有資料，已停止儲存。');
+        if(hasReadOnlyV2(data)||introducesV2(method,value))fail(READER_ONLY_MESSAGE);
         const result = inner[method](value);
         if (!result.ok) return result;
         const active = keys.map(key => values.get(key));
@@ -306,5 +320,5 @@
       ['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,value=>mutate(method,value)])
     )});
   }
-  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore,createVersionedStore,createLockedVersionedStore,VERSIONED_STORAGE_KEY,STORAGE_LOCK_NAME});
+  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore,createVersionedStore,createLockedVersionedStore,VERSIONED_STORAGE_KEY,STORAGE_LOCK_NAME,READER_ONLY_MESSAGE});
 });
