@@ -242,7 +242,7 @@
     }
     return false;
   }
-  function createVersionedStore(storage) {
+  function createVersionedStore(storage,{allowV2Write=false}={}) {
     const keys = [KEYS.entries,KEYS.draft];
     const validRaw = value => Array.isArray(value) && value.length === 2 && value.every(raw => raw === null || typeof raw === 'string');
     function readRaw() { return keys.map(key => storage.getItem(key)); }
@@ -258,34 +258,42 @@
         setItem:(key,value)=>values.set(key,value),
         removeItem:key=>values.set(key,null)
       });
-      return {original,saved,conflict,values,inner};
+      // Before the first v3 envelope, the editor rendered the legacy keys.
+      // A stale writer must not treat all pre-cutover states as the same null.
+      const observation=original!==null?original:legacy.some(raw=>raw!==null)?JSON.stringify(legacy):null;
+      return {original,observation,saved,conflict,values,inner};
     }
     function load() {
       try {
-        const {conflict,inner} = transaction();
+        const {observation,conflict,inner} = transaction();
         const read = inner.load();
-        const data = hasReadOnlyV2(read)?{...read,readOnlyV2:true}:read;
+        const data = allowV2Write ? {...read,writeSnapshot:observation}
+          : hasReadOnlyV2(read)?{...read,readOnlyV2:true}:read;
         return conflict ? {...data,blocked:[...data.blocked,VERSIONED_STORAGE_KEY],legacyConflict:true} : data;
       } catch (_) {
         return {entries:[],draft:emptyDraft(),importedLegacy:[],blocked:[VERSIONED_STORAGE_KEY]};
       }
     }
-    function mutate(method,value) {
+    function mutate(method,value,writeSnapshot) {
       try {
-        const {original,saved,conflict,values,inner} = transaction();
+        const {original,observation,saved,conflict,values,inner} = transaction();
+        // Writer callers supply the exact observed state; null means empty pre-cutover storage.
+        // Compare inside the lock, before touching either a draft or an entry.
+        if(allowV2Write&&(writeSnapshot===undefined||writeSnapshot!==observation))fail('STALE_WRITE_SNAPSHOT');
         if (conflict) fail('偵測到舊版另有變更，已停止儲存；請保留兩個版本的備份。');
         // The v3 envelope is one write: do not replace it if either active payload is unreadable.
         const data=inner.load();
         if (data.blocked.length) fail('無法安全讀取既有資料，已停止儲存。');
-        if(hasReadOnlyV2(data)||introducesV2(method,value))fail(READER_ONLY_MESSAGE);
+        if(!allowV2Write&&(hasReadOnlyV2(data)||introducesV2(method,value)))fail(READER_ONLY_MESSAGE);
         const result = inner[method](value);
         if (!result.ok) return result;
         const active = keys.map(key => values.get(key));
-        if (sameRaw(saved.active,active)) return result;
+        if (sameRaw(saved.active,active)) return allowV2Write?{...result,writeSnapshot:observation}:result;
         const payload = JSON.stringify({v:3,legacy:saved.legacy,active});
         if (storage.getItem(VERSIONED_STORAGE_KEY) !== original || !sameRaw(saved.legacy,readRaw())) fail('資料已在其他分頁變更，已停止儲存；請保留備份。');
         storage.setItem(VERSIONED_STORAGE_KEY,payload);
-        return result;
+        // Return what this operation wrote, never a later tab’s value.
+        return allowV2Write?{...result,writeSnapshot:payload}:result;
       } catch(error) { return {ok:false,error:error.message}; }
     }
     function sameRaw(expected, actual) { return expected.every((raw,index)=>raw===actual[index]); }
@@ -295,12 +303,12 @@
       if (data.blocked.length || !sameRaw(raw,readRaw())) fail('無法安全備份舊版儲存資料。');
       return makeBackup(data.importedLegacy,data.entries,data.draft);
     }
-    return Object.freeze({load,legacyBackup,...Object.fromEntries(['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,value=>mutate(method,value)]))});
+    return Object.freeze({load,legacyBackup,...Object.fromEntries(['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,(value,snapshot)=>mutate(method,value,snapshot)]))});
   }
   const STORAGE_LOCK_NAME = 'bodymap.draw.v3-write';
-  function createLockedVersionedStore(storage,locks) {
-    const local = createVersionedStore(storage);
-    async function mutate(method,value) {
+  function createLockedVersionedStore(storage,locks,options) {
+    const local = createVersionedStore(storage,options);
+    async function mutate(method,value,writeSnapshot) {
       if (!locks || typeof locks.request !== 'function') {
         return {ok:false,error:'此瀏覽器無法安全協調分頁儲存；請下載備份。'};
       }
@@ -310,15 +318,43 @@
         return await locks.request(STORAGE_LOCK_NAME,{mode:'exclusive'},lock => {
           if (!lock) fail('無法取得安全儲存鎖；請下載備份再重試。');
           // The entire fresh read, validation, and write happen under the same lock.
-          return local[method](snapshot);
+          return local[method](snapshot,writeSnapshot);
         });
       } catch (_) {
         return {ok:false,error:'無法取得安全儲存鎖或保留變更；請下載備份再重試。'};
       }
     }
     return Object.freeze({load:local.load,legacyBackup:local.legacyBackup,...Object.fromEntries(
-      ['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,value=>mutate(method,value)])
+      ['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,(value,snapshot)=>mutate(method,value,snapshot)])
     )});
   }
-  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore,createVersionedStore,createLockedVersionedStore,VERSIONED_STORAGE_KEY,STORAGE_LOCK_NAME,READER_ONLY_MESSAGE});
+  // Isolated per-page writer queue. The page must bind its starting snapshot to
+  // the exact data it renders, and must not re-adopt a remote snapshot implicitly.
+  function createPoseWriteSession(writer,initialSnapshot) {
+    let snapshot=initialSnapshot, tail=Promise.resolve(), pending=0;
+    const methods=['saveDraft','saveEntry','importBackup','deleteEntry'];
+    function queue(method,value) {
+      let captured;
+      try { captured=structuredClone(value); }
+      catch (_) { return Promise.resolve({ok:false,error:'WRITE_INPUT_UNAVAILABLE'}); }
+      pending++;
+      const job=tail.then(async()=>{
+        const result=await writer[method](captured,snapshot);
+        if(result.ok){
+          if(!own(result,'writeSnapshot'))fail('WRITER_SNAPSHOT_MISSING');
+          snapshot=result.writeSnapshot;
+        }
+        return result;
+      }).catch(error=>({ok:false,error:error.message})).finally(()=>{pending--;});
+      tail=job;
+      return job;
+    }
+    return Object.freeze({
+      isBusy:()=>pending!==0,
+      currentSnapshot:()=>snapshot,
+      settle:()=>tail,
+      ...Object.fromEntries(methods.map(method=>[method,value=>queue(method,value)]))
+    });
+  }
+  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore,createVersionedStore,createLockedVersionedStore,VERSIONED_STORAGE_KEY,STORAGE_LOCK_NAME,READER_ONLY_MESSAGE,createPoseWriteSession});
 });
