@@ -4,8 +4,8 @@ const {pathToFileURL}=require('node:url');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const URL=process.env.PROTOTYPE_URL||pathToFileURL(require('node:path').resolve(__dirname,'../prototypes/area-tap.html')).href;
 const fixtures={
- F:{head:[320,139], neckBase:[320,325], neckSeam:[320,284], neck:['F:R:jNeck:whole',306,256], shoulder:[216,298], left:[424,298], edge:[320,227]},
- B:{head:[1143,142], neckBase:[1143,326], neckSeam:[1143,281], neck:['B:L:jNeck:whole',1125,251], shoulder:[1040,303], left:[1246,303], edge:[1143,227]}
+ F:{head:[320,139], neckBase:[320,325], neckSeam:[320,284], neck:['F:R:jNeck:whole',306,256], shoulder:[216,298], left:[424,298], edge:[320,215]},
+ B:{head:[1143,142], neckBase:[1143,326], neckSeam:[1143,281], neck:['B:L:jNeck:whole',1125,251], shoulder:[1040,303], left:[1246,303], edge:[1143,195]}
 };
 (async()=>{
  for(const [engine,width,height] of [[chromium,412,915],[webkit,390,844]]){
@@ -50,10 +50,11 @@ const fixtures={
         const pts=Array.from({length:33},(_,i)=>line.getPointAtLength(len*i/32));
         const chord=Math.hypot(p1.y-p0.y,p1.x-p0.x);
         const curve=Math.max(...pts.map(p=>Math.abs((p1.y-p0.y)*p.x-(p1.x-p0.x)*p.y+p1.x*p0.y-p1.y*p0.x)/chord));
-        const inset=pts.map(p=>{let distance=0;while(distance<80&&outline.isPointInFill(new DOMPoint(p.x,p.y-distance)))distance++;return distance;});
+        // The neck portion rises vertically: measure nearest 2D edge, not only upward.
+        const inset=pts.map(p=>{let distance=0;for(;distance<24;distance++){if(Array.from({length:16},(_,i)=>new DOMPoint(p.x+Math.cos(i*Math.PI/8)*distance,p.y+Math.sin(i*Math.PI/8)*distance)).some(q=>!outline.isPointInFill(q)))break;}return distance;});
         return {curve, maxInset:Math.max(...inset),cssLength:len*Math.hypot(m.a,m.b),inside:pts.every(p=>shape.isPointInFill(p)&&outline.isPointInFill(p))};
        },key);
-       assert(visual.curve>=1.5&&visual.maxInset<=24&&visual.cssLength>=21&&visual.inside,JSON.stringify({engine:engine.name(),key,enlarged,...visual}));
+       assert(visual.curve>=1.5&&visual.maxInset<=12&&visual.cssLength>=21&&visual.inside,JSON.stringify({engine:engine.name(),key,enlarged,...visual}));
        sizes.push(+visual.cssLength.toFixed(1));
       }
       await clear();

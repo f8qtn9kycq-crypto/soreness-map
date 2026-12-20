@@ -56,6 +56,37 @@ head_f = ' C288 223 286 214 278 205 C267 191 262 176 260 159 C252 163 248 158 24
 head_b = ' C1110 216 1105 200 1098 191 C1086 181 1080 166 1079 151 C1071 153 1067 145 1069 135 C1070 128 1073 127 1077 132 C1076 90 1094 48 1140 45 C1186 48 1204 90 1203 132 C1207 127 1210 128 1211 135 C1213 145 1209 153 1201 151 C1200 168 1193 183 1182 194 C1176 205 1174 221 1175.41 235.17 Z'
 front_hair = [{'fill': '#a99c78', 'stroke': '#736c55', 'stroke-width': '2.5', 'd': 'M292 49 C294 38 304 31 317 30 C331 29 343 35 347 48 Z'}, {'fill': '#c7bd9b', 'stroke': '#736c55', 'stroke-width': '2.5', 'stroke-linejoin': 'round', 'd': 'M257 135 C250 85 272 42 320 42 C368 42 390 85 383 135 L375 134 C374 121 373 111 367 103 C334 104 297 91 277 73 C267 89 264 113 265 137 Z'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M300 41 C311 34 327 33 338 40'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M279 69 C300 87 333 100 364 99 Q369 99 371 96'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M296 53 C316 60 338 82 358 90 Q364 92 368 91'}]
 rear_hair = [{'fill': '#c7bd9b', 'stroke': '#736c55', 'stroke-width': '2.5', 'stroke-linejoin': 'round', 'd': 'M1077 132 C1071 104 1081 69 1107 50 C1123 37 1141 36 1159 43 C1185 52 1205 81 1203 112 C1205 139 1193 169 1178 192 C1171 203 1165 211 1160 215 C1151 212 1141 202 1134 203 C1127 203 1120 209 1113 214 C1105 208 1095 191 1090 178 C1083 162 1078 146 1077 132 Z'}, {'fill': '#8e7d57', 'fill-opacity': '.46', 'stroke': 'none', 'd': 'M1096 148 C1107 159 1137 162 1156 151 C1174 141 1185 124 1190 108 C1189 127 1182 145 1160 159 C1138 172 1109 165 1096 148 Z'}, {'fill': '#675d44', 'd': 'M1093 145 C1107 158 1136 161 1156 149 C1174 139 1185 124 1190 108 C1186 127 1178 143 1158 155 C1138 167 1107 161 1093 145 Z'}, {'fill': 'none', 'stroke': '#534730', 'stroke-width': '2.4', 'stroke-linecap': 'round', 'd': 'M1118 159 Q1139 164 1157 152'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1084 119 C1089 88 1107 64 1132 47 C1142 42 1151 42 1159 46 C1178 55 1179 77 1167 102 C1156 124 1137 134 1117 130 C1098 127 1091 117 1095 104 C1100 80 1120 60 1141 50'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1103 107 C1108 87 1123 67 1142 57 C1154 51 1164 55 1166 65 C1170 83 1157 106 1140 115 C1127 122 1113 120 1106 114'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1120 114 C1125 96 1138 80 1153 69'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1083 126 C1095 145 1127 151 1151 136 C1172 123 1183 101 1185 80'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1092 145 C1107 160 1137 162 1156 151 C1178 139 1191 119 1193 99'}, {'fill': 'none', 'stroke': '#817759', 'stroke-width': '2.3', 'stroke-linecap': 'round', 'd': 'M1091 160 Q1107 165 1119 157 M1099 177 Q1118 174 1128 158 M1110 194 Q1127 179 1135 160 M1127 202 Q1139 185 1141 160 M1146 207 Q1148 184 1148 157 M1163 204 Q1163 180 1157 152 M1177 185 Q1174 162 1167 145 M1187 167 Q1184 150 1177 136 M1194 148 Q1193 134 1186 123'}]
+# Sparse, flat illustration details. All body/head outlines and hit paths stay fixed.
+front_hair[1]['d'] = 'M257 135 C251 85 274 42 320 42 C366 42 389 85 383 135 L375 134 C375 119 372 108 365 100 C337 105 301 91 279 74 C269 90 264 113 265 137 Z'
+front_hair[3]['d'] = 'M280 68 C302 83 335 99 363 96'
+front_hair[4]['d'] = 'M301 51 C321 59 345 82 367 88'
+rear_hair = [
+ {'fill':'#c7bd9b','stroke':'#736c55','stroke-width':'2.5','stroke-linejoin':'round','d':'M1077 132 C1073 92 1093 48 1137 42 C1181 39 1207 84 1203 127 C1201 153 1187 183 1163 201 Q1143 211 1123 201 C1099 187 1081 156 1077 132 Z'},
+ {'fill':'none','stroke':'#817759','stroke-width':'2.3','stroke-linecap':'round','d':'M1086 119 C1089 89 1108 62 1134 51 M1150 51 C1175 63 1194 90 1195 119'},
+ {'fill':'#b5a883','stroke':'#736c55','stroke-width':'2.5','d':'M1120 96 C1127 80 1152 78 1166 91 C1182 107 1162 130 1142 135 C1123 140 1110 121 1120 96 Z'},
+ {'fill':'none','stroke':'#817759','stroke-width':'2.3','stroke-linecap':'round','d':'M1121 107 C1133 106 1152 98 1163 91 M1127 124 Q1151 119 1169 102 M1089 138 Q1104 157 1125 143 M1190 139 Q1178 157 1164 144 M1107 171 Q1121 181 1130 149 M1178 171 Q1165 181 1156 148'},
+]
+face = [
+ {'fill':'none','stroke':'#736c55','stroke-width':'2','stroke-linecap':'round','d':'M280 128 Q290 122 300 126 M340 126 Q350 122 360 128 M283 140 Q290 144 297 140 M343 140 Q350 144 357 140 M319 145 Q315 159 322 159 M305 178 Q320 185 335 178 M278 205 Q320 232 362 205'},
+]
+# Reference-guided side part, swept updo and sparse open-eye features.
+front_hair[1]['d']='M257 135 C252 85 276 42 320 42 C365 42 388 84 383 135 L376 134 Q376 113 367 102 C335 100 299 86 281 65 C269 82 264 111 265 137 Z'
+front_hair[3]['d']='M281 59 C307 68 343 92 370 97 M294 49 C319 56 346 74 366 88'
+front_hair[4]['d']='M279 76 Q314 101 355 102'
+rear_hair[2]['d']='M1110 109 C1112 85 1144 71 1164 86 C1188 104 1172 136 1149 150 C1128 164 1105 145 1110 109 Z'
+rear_hair[3]['d']='M1120 105 C1125 87 1151 84 1164 96 M1118 123 Q1144 124 1168 102 M1125 142 Q1151 139 1170 119 M1087 135 Q1099 153 1120 151 M1190 136 Q1178 156 1159 155 M1107 176 Q1120 179 1130 157 M1178 176 Q1164 181 1153 161'
+face=[{'fill':'none','stroke':'#736c55','stroke-width':'2','stroke-linecap':'round','d':'M280 128 Q290 123 300 127 M340 127 Q350 123 360 128 M281 140 Q290 133 299 140 Q290 146 281 140 M341 140 Q350 133 359 140 Q350 146 341 140 M319 147 Q315 160 322 160 M307 179 Q320 175 333 179 M309 183 Q320 187 331 183 M278 205 Q320 232 362 205'}, {'fill':'#736c55','stroke':'none','d':'M287 139 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 M347 139 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0'}]
+# Toe separations in front; heel/arch cues at back. Original silhouettes stay fixed.
+feet={}
+for view,axis,center in [('F',320,270),('B',1143,1090)]:
+ paths=[]
+ if view=='F':
+  d='M250 1405 q-1 8 -4 12 M259 1408 l-2 10 M268 1409 l-1 10 M277 1408 l0 9 M285 1405 l1 10'
+ else:
+  d='M1076 1364 Q1070 1381 1077 1391 Q1087 1397 1098 1389 M1068 1405 Q1086 1409 1103 1403'
+ for mirror in [False,True]:
+  paths.append({'fill':'none','stroke':'#736c55','stroke-width':'2','stroke-linecap':'round','d':d,**({'transform':f'translate({2*axis} 0) scale(-1 1)'} if mirror else {})})
+ feet[view]=paths
 chin = 'M278 205 C293 225 307 231 320 231 C333 231 347 225 362 205'
 
 outlines=[body_f+head_f,body_b+head_b]
@@ -72,7 +103,19 @@ def hair(view):
   return {'hairBack':'','hairFront':'','hairLines':[],'frontHair':palette}
  return {'hairBack':'','hairFront':'','hairLines':[],'rearHair':rear_hair}
 
-views={view:{'viewBox':view_boxes[view][0],'outline':outlines[n],'art':([{'slug':'head','path':chin}] if view=='F' else []),**hair(view)} for n,view in enumerate(['F','B'])}
+views={view:{'viewBox':view_boxes[view][0],'outline':outlines[n],'art':([{'slug':'head','path':chin}] if view=='F' else []),'face':(face if view=='F' else []),'feet':feet[view],**hair(view)} for n,view in enumerate(['F','B'])}
+
+# Keep the legacy outline immutable; new recordings opt into a localized foot pose.
+def foot_pose(body, view):
+ if view=='F': return body+head_f
+ a=segments('m'+body[1:])
+ # Replace only the two foot runs; re-enter relative cubic commands at exact anchors.
+ spans=[(81,93,'C1208 1377 1214 1388 1228 1392 C1242 1397 1262 1405 1258 1414 C1254 1422 1236 1422 1220 1417 Q1203 1410 1187 1423 Q1172 1433 1168 1418 C1156 1420 1162 1380 1166.04 1350.34 c '),
+        (133,146,'C1118 1380 1126 1402 1121 1423 Q1117 1438 1096 1438 L1062 1438 Q1051 1436 1055 1423 C1057 1406 1076 1389 1075.28 1358.66 c ')]
+ for start,end,replacement in reversed(spans):body=body[:a[start][0]]+replacement+body[a[end+1][0]:]
+ return body+head_b
+views['F']['footPoseOutline']=foot_pose(body_f,'F')
+views['B']['footPoseOutline']=foot_pose(body_b,'B')
 
 def native(view,slug,side):
  # Upstream left/right are screen-side fragments. Convert to the recorder's anatomical side.

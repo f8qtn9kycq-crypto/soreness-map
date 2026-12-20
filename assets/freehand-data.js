@@ -36,9 +36,19 @@
     if (!record(value) || !Array.isArray(value.regions) || !value.regions.length || value.regions.length > LOCATION_REGIONS.length || value.regions.some(id => !LOCATION_REGIONS.includes(id)) || new Set(value.regions).size !== value.regions.length || ![null,'R','L'].includes(value.side) || ![null,'inner','outer','front','back'].includes(value.surface)) fail('體表位置格式不正確。');
     return {regions:[...value.regions],side:value.side,surface:value.surface};
   }
+  // Optional numeric area marks share the existing v2 stroke contract.
+  // No imported SVG/HTML is accepted. Absent metadata preserves old records.
+  const AREA_IDS = new Set([...PARTS.map(p=>p.split('.')[0]),'head','neckBase','sternum','lateralRibs','gaohuang','backWaistSide','backWaistMiddle','hipSide','hipBackInner','kneeOuter','kneeInner','kneeBelow','ankleOuter','ankleInner']);
+  function validateArea(area,view) {
+    if(!record(area)||typeof area.key!=='string'||!Array.isArray(area.label)||area.label.length!==2||area.label.some(s=>typeof s!=='string'||!s.trim()||s.length>120))fail('點選區域格式不正確。');
+    const [v,side,id,zone,lane,...rest]=area.key.split(':');
+    if(v!==view||!['F','B'].includes(v)||!['R','L','C'].includes(side)||!AREA_IDS.has(id)||!['whole','inner','center','outer'].includes(zone)||rest.length||(lane!==undefined&&!['inner','center','outer'].includes(lane))||((side==='C')!==['head','neckBase','sternum'].includes(id)))fail('點選區域格式不正確。');
+    return {key:area.key,label:[...area.label]};
+  }
   function stroke(value, saved) {
     if (!record(value) || !safeId(value.id) || !VIEWS.includes(value.view) || value.artVersion !== 'surface-v1') fail('筆畫識別或人體圖版本不正確。');
     if (!Array.isArray(value.points) || value.points.length < 1 || value.points.length > 2000) fail('每筆畫需要 1 至 2000 個座標。');
+    if(own(value,'pose')&&value.pose!=='reference-feet-v1')fail('足部圖形版本不正確。');
     const points = value.points.map(point => {
       if (!Array.isArray(point) || point.length !== 2 || point.some(n => typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 1)) fail('筆畫座標必須介於 0 與 1。');
       return [...point];
@@ -46,7 +56,7 @@
     if (typeof value.width !== 'number' || !Number.isFinite(value.width) || value.width < 0.001 || value.width > 0.2) fail('筆畫寬度不正確。');
     if (!(value.severity === null && !saved) && !(Number.isInteger(value.severity) && value.severity >= 0 && value.severity <= 10)) fail('請為每一筆畫評分（0 至 10）。');
     if (value.part !== null && !PARTS.includes(value.part)) fail('部位標籤不正確。');
-    return {id:value.id,view:value.view,artVersion:'surface-v1',points,width:value.width,severity:value.severity,part:value.part,note:text(value.note),...(own(value,'location') ? {location:validateLocation(value.location)} : {})};
+    return {id:value.id,view:value.view,artVersion:'surface-v1',points,width:value.width,severity:value.severity,part:value.part,note:text(value.note),...(own(value,'pose')?{pose:value.pose}:{}),...(own(value,'area')?{area:validateArea(value.area,value.view)}:{}),...(own(value,'location') ? {location:validateLocation(value.location)} : {})};
   }
   function normalize(value, saved) {
     if (!record(value) || !validDate(value.date) || !Array.isArray(value.strokes) || value.strokes.length > 200 || (saved && !value.strokes.length)) fail('日期或筆畫數量不正確。');
@@ -58,6 +68,7 @@
       ids.add(item.id);
       return item;
     });
+    if(new Set(strokes.map(s=>s.pose||'legacy')).size>1)fail('同一紀錄不能混合不同足姿版本。');
     return {...(saved ? {id:value.id} : {}),date:value.date,workout:text(value.workout),strokes};
   }
   const validateDraft = value => normalize(value,false);
@@ -113,11 +124,16 @@
     if (Array.isArray(value)) return {entries:legacyList(value),drawEntries:[]};
     if (!record(value)) fail('備份格式不正確。');
     if (value.v === undefined || value.v === 1) return {entries:legacyList(value.entries),drawEntries:[]};
-    if (value.v !== 2) fail('不支援此備份版本。');
+    if (value.v !== 2 && value.v !== 3) fail('不支援此備份版本。');
     return {entries:legacyList(value.entries),drawEntries:mergeEntries([],value.drawEntries),...(own(value,'drawDraft') ? {drawDraft:validateDraft(value.drawDraft)} : {})};
   }
   function makeBackup(legacyEntries,drawEntries,drawDraft) {
-    return {v:2,entries:mergeLegacy([],legacyEntries),drawEntries:mergeEntries([],drawEntries),...(drawDraft === undefined ? {} : {drawDraft:validateDraft(drawDraft)})};
+    const entries = mergeLegacy([],legacyEntries), saved = mergeEntries([],drawEntries);
+    const draft = drawDraft === undefined ? undefined : validateDraft(drawDraft);
+    const hasNewMetadata = entry => entry.strokes.some(item => own(item,'area') || own(item,'pose'));
+    // Older v2 readers silently strip these fields. Mark affected backups so they refuse the file instead.
+    const v = saved.some(hasNewMetadata) || (draft !== undefined && hasNewMetadata(draft)) ? 3 : 2;
+    return {v,entries,drawEntries:saved,...(draft === undefined ? {} : {drawDraft:draft})};
   }
   function trend(entries,part) {
     const selector=record(part)&&own(part,'location')?validateLocation(part.location):null;
@@ -212,5 +228,83 @@
     }
     return Object.freeze({load,saveDraft,saveEntry,importBackup,deleteEntry});
   }
-  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore});
+  const VERSIONED_STORAGE_KEY = 'bodymap.draw.v3';
+  // Keep both v2 values untouched. They are also the exact cutover snapshot: the
+  // old app can modify its draft without changing the v2 main revision.
+  function createVersionedStore(storage) {
+    const keys = [KEYS.entries,KEYS.draft];
+    const validRaw = value => Array.isArray(value) && value.length === 2 && value.every(raw => raw === null || typeof raw === 'string');
+    function readRaw() { return keys.map(key => storage.getItem(key)); }
+    function transaction() {
+      const original = storage.getItem(VERSIONED_STORAGE_KEY);
+      const legacy = readRaw();
+      const saved = original === null ? {v:3,legacy,active:legacy} : JSON.parse(original);
+      if (!record(saved) || saved.v !== 3 || !validRaw(saved.legacy) || !validRaw(saved.active)) fail('儲存格式不正確。');
+      const conflict = saved.legacy.some((raw,index) => raw !== legacy[index]);
+      const values = new Map(keys.map((key,index) => [key,saved.active[index]]));
+      const inner = createStore({
+        getItem:key=>values.get(key),
+        setItem:(key,value)=>values.set(key,value),
+        removeItem:key=>values.set(key,null)
+      });
+      return {original,saved,conflict,values,inner};
+    }
+    function load() {
+      try {
+        const {conflict,inner} = transaction();
+        const data = inner.load();
+        return conflict ? {...data,blocked:[...data.blocked,VERSIONED_STORAGE_KEY],legacyConflict:true} : data;
+      } catch (_) {
+        return {entries:[],draft:emptyDraft(),importedLegacy:[],blocked:[VERSIONED_STORAGE_KEY]};
+      }
+    }
+    function mutate(method,value) {
+      try {
+        const {original,saved,conflict,values,inner} = transaction();
+        if (conflict) fail('偵測到舊版另有變更，已停止儲存；請保留兩個版本的備份。');
+        // The v3 envelope is one write: do not replace it if either active payload is unreadable.
+        if (inner.load().blocked.length) fail('無法安全讀取既有資料，已停止儲存。');
+        const result = inner[method](value);
+        if (!result.ok) return result;
+        const active = keys.map(key => values.get(key));
+        if (sameRaw(saved.active,active)) return result;
+        const payload = JSON.stringify({v:3,legacy:saved.legacy,active});
+        if (storage.getItem(VERSIONED_STORAGE_KEY) !== original || !sameRaw(saved.legacy,readRaw())) fail('資料已在其他分頁變更，已停止儲存；請保留備份。');
+        storage.setItem(VERSIONED_STORAGE_KEY,payload);
+        return result;
+      } catch(error) { return {ok:false,error:error.message}; }
+    }
+    function sameRaw(expected, actual) { return expected.every((raw,index)=>raw===actual[index]); }
+    function legacyBackup() {
+      const raw = readRaw();
+      const data = createStore({getItem:key=>raw[keys.indexOf(key)],setItem:()=>fail('備份只讀。')}).load();
+      if (data.blocked.length || !sameRaw(raw,readRaw())) fail('無法安全備份舊版儲存資料。');
+      return makeBackup(data.importedLegacy,data.entries,data.draft);
+    }
+    return Object.freeze({load,legacyBackup,...Object.fromEntries(['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,value=>mutate(method,value)]))});
+  }
+  const STORAGE_LOCK_NAME = 'bodymap.draw.v3-write';
+  function createLockedVersionedStore(storage,locks) {
+    const local = createVersionedStore(storage);
+    async function mutate(method,value) {
+      if (!locks || typeof locks.request !== 'function') {
+        return {ok:false,error:'此瀏覽器無法安全協調分頁儲存；請下載備份。'};
+      }
+      try {
+        // Capture the user's input immediately, not later when a queued lock is granted.
+        const snapshot = structuredClone(value);
+        return await locks.request(STORAGE_LOCK_NAME,{mode:'exclusive'},lock => {
+          if (!lock) fail('無法取得安全儲存鎖；請下載備份再重試。');
+          // The entire fresh read, validation, and write happen under the same lock.
+          return local[method](snapshot);
+        });
+      } catch (_) {
+        return {ok:false,error:'無法取得安全儲存鎖或保留變更；請下載備份再重試。'};
+      }
+    }
+    return Object.freeze({load:local.load,legacyBackup:local.legacyBackup,...Object.fromEntries(
+      ['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,value=>mutate(method,value)])
+    )});
+  }
+  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore,createVersionedStore,createLockedVersionedStore,VERSIONED_STORAGE_KEY,STORAGE_LOCK_NAME});
 });
