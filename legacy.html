@@ -55,6 +55,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-o
 <body>
 <p style="margin:10px;text-align:center"><a href="index.html">回到塗畫記錄 / Drawing log</a></p><main id="app"></main>
 <script src="assets/female-map.js"></script>
+<script src="assets/freehand-data.js"></script>
 <script>
 const FA='M150 152C157 152 164 154 168 160L180 210C176 214 168 214 164 212C158 192 152 172 150 152Z',DL='M144 80C156 78 162 90 161 104C160 112 152 114 146 110C142 100 140 88 144 80Z';
 const Z=[
@@ -102,7 +103,7 @@ Object.assign(T.en,{choosePosition:'Or choose a location from the list',mapLabel
 const K='bodymap.v1',DK='bodymap.draft',LK='bodymap.lang';
 const ld=(k,d)=>{try{const raw=localStorage.getItem(k);return raw===null?d:JSON.parse(raw)}catch{blockedWrites.add(k);return d}};
 const blockedWrites=new Set(),failedWrites=new Set();
-const sv=(k,v)=>{if(blockedWrites.has(k))return false;try{localStorage.setItem(k,JSON.stringify(v));failedWrites.delete(k);return true}catch{failedWrites.add(k);return false}};
+const sv=(k,v)=>{if(blockedWrites.has(k))return false;try{if(k!==LK&&localStorage.getItem(window.FREEHAND_DATA?.VERSIONED_STORAGE_KEY||'bodymap.draw.v3')!==null){const data=window.FREEHAND_DATA?.createVersionedStore(localStorage).load();if(!data||data.readOnlyV2||data.blocked.some(key=>key!==window.FREEHAND_DATA.VERSIONED_STORAGE_KEY)||(!data.legacyConflict&&data.blocked.length)){failedWrites.add(k);return false;}}localStorage.setItem(k,JSON.stringify(v));failedWrites.delete(k);return true}catch{failedWrites.add(k);return false}};
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const newDraft=()=>({date:today(),workout:'',parts:{}});
 const S={lang:ld(LK,(navigator.language||'').startsWith('zh')?'zh':'en')==='en'?'en':'zh',tab:'rec',view:'F',sel:null,draft:ld(DK,newDraft()),entries:ld(K,[]),sumId:'draft',tp:'jKnee.R',layer:'m',zoom:0,range:30,mapCandidates:[],focusReturn:null,focusCandidates:false,share:{start:'',end:'',text:false},msg:'',cf:null,dl:typeof Blob==='function'&&typeof URL.createObjectURL==='function'};
