@@ -15,17 +15,17 @@ function mount(root=document, options={}) {
     lateralRibs:['腋下側肋（前鋸肌附近）','side ribs under the arm (near serratus anterior)'],
     abs:['腹部前側','front of belly'],obliques:['腹部外側','side of belly'],rhomboid:['上背內側（菱形肌附近）','inner upper back (rhomboid area)'],gaohuang:['膏肓附近','inner shoulder blade, lower area'],lats:['背外側','outer back'],erector:['脊椎旁','beside spine'],
     hipFlexor:['髖前側','front of hip'],gluteMax:['臀部','buttock'],gluteMed:['髖外上側','upper outer hip'],quads:['大腿中間（前側）','middle thigh (front)'],hamstrings:['大腿中間（後側）','middle thigh (back)'],
-    jAnkle:['踝關節','ankle joint'],shin:['小腿前側','shin'],calf:['小腿後側','calf'],achilles:['腳跟後方','back of heel']
+    jFoot:['足部','foot'],jAnkle:['踝關節','ankle joint'],shin:['小腿前側','shin'],calf:['小腿後側','calf'],achilles:['腳跟後方','back of heel']
   };
   const zones={
     headArms:['head','neckBase','jNeck','scm','traps','deltoid','rearDelt','rotator','biceps','triceps','forearmF','forearmE'],
     torso:['chest','sternum','lateralRibs','abs','obliques','rhomboid','gaohuang','lats','erector','backWaistSide','backWaistMiddle'],
-    legs:['kneeOuter','kneeInner','kneeBelow','jAnkle','ankleOuter','ankleInner','hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
+    legs:['jFoot','kneeOuter','kneeInner','kneeBelow','jAnkle','ankleOuter','ankleInner','hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
   let zoom=null, zoomOpen=false, recordedSelections=null;
-  const zoomNames={zh:{open:'局部放大',close:'顯示全身',group:'放大部位',upper:'上半身',neck:'肩頸',chest:'胸部',back:'上背',ribs:'側肋',knee:'膝',ankle:'踝',heel:'腳跟'},en:{open:'Zoom in',close:'Full body',group:'Zoom region',upper:'Upper body',neck:'Neck and shoulders',chest:'Chest',back:'Upper back',ribs:'side ribs',knee:'knee',ankle:'ankle',heel:'heel'}};
-  const zoomFrames={F:{ribs:[240,450,215,220],knee:[260,1016,180,185],ankle:[276,1314,155,195]},B:{heel:[1100,1304,155,195]}};
+  const zoomNames={zh:{open:'局部放大',close:'顯示全身',group:'放大部位',upper:'上半身',neck:'肩頸',chest:'胸部',back:'上背',ribs:'側肋',knee:'膝',ankle:'踝',feet:'足部',heel:'腳跟'},en:{open:'Zoom in',close:'Full body',group:'Zoom region',upper:'Upper body',neck:'Neck and shoulders',chest:'Chest',back:'Upper back',ribs:'side ribs',knee:'knee',ankle:'ankle',feet:'Feet',heel:'heel'}};
+  const zoomFrames={F:{ribs:[240,450,215,220],knee:[260,1016,180,185],ankle:[276,1314,155,195],feet:[270,1380,165,145]},B:{heel:[1100,1304,155,195],feet:[1090,1380,165,145]}};
   const headBottom={F:222,B:207};
   const centerZoomFrames={F:{neck:[320,220,412,400],chest:[320,391,275,150]},B:{neck:[1143,220,412,400],back:[1143,418,275,145]}};
   const zoomName=({part,side})=>side?t(side)+zoomNames[lang][part]:zoomNames[lang][part];
@@ -74,11 +74,14 @@ function mount(root=document, options={}) {
   }
   window.addEventListener('resize',()=>{fitCue($('candidates'));fitCue($('head-notice'));});
   let expanded=false;
+  function syncMarkWidth(){const m=svg.getScreenCTM();if(!m)return;const scale=Math.hypot(m.a,m.b);svg.style.setProperty('--mobile-outline-width',(1.5/scale)+'px');svg.querySelectorAll('.selected-mark').forEach(p=>p.style.setProperty('--mobile-mark-width',p.dataset.mark.includes(':traps:')?12/scale:Math.min(10/scale,Math.max(6/scale,Number(p.getAttribute('stroke-width')||8)*1.3))+'px'));}
+  window.addEventListener('resize',syncMarkWidth);
   function repaintSelection(restoreFocus=false){
     for(const {r,shape} of pathList) shape.setAttribute('aria-selected',String([...selected.values()].some(item=>key(item)===key(r))));
     selectionLayer.replaceChildren(...(recordedSelections||[...selected.values()]).filter(r=>r.view===view&&r.mark).map(r=>make('path',{
       class:'selected-mark',d:r.mark,'data-mark':selectionKey(r),...(options.color?{stroke:options.color(r.severity??7),'stroke-width':(r.width||8/window.FREEHAND_ART.get(view).box[2])*window.FREEHAND_ART.get(view).box[2]}:{})
     })));
+    syncMarkWidth();
     const root=$('selected'), items=[...selected.values()];
     root.replaceChildren();
     let list=root, disclosure;
@@ -138,7 +141,7 @@ function mount(root=document, options={}) {
         box=[cx-width/2,cy-height/2,width,height];
       }
     }
-    svg.setAttribute('viewBox',box.join(' '));
+    svg.setAttribute('viewBox',box.join(' '));syncMarkWidth();
     const button=$('map-zoom'), options=$('zoom-options'), words=zoomNames[lang];
     button.hidden=mode!=='area';
     button.textContent=zoom?words.close:words.open;
@@ -160,7 +163,7 @@ function mount(root=document, options={}) {
     }
   }
   function renderMap(){
-    const art=window.FREEHAND_ART.get(view);
+    const art=options.art?options.art(view):window.FREEHAND_ART.get(view);
     syncMapZoom();
     svg.setAttribute('aria-label',t(view)+' '+t('map'));
     svg.dataset.mode=mode;svg.replaceChildren();pathList=[];
@@ -294,6 +297,8 @@ function mount(root=document, options={}) {
       const center=location('C','sternum',null,[[304,342],[336,342],[336,440],[304,440]]);
       surface.push({...center,midlineSurface:true,surfaceLabel:['胸口正中（胸骨）','chest center (sternum)']});
     }
+    for(const side of ['R','L'])surface.push({...location(side,'jFoot',null,[[horizontalCenter-150,1354],[horizontalCenter,1354],[horizontalCenter,1450],[horizontalCenter-150,1450]]),footSurface:true});
+    replaced.add('jFoot');
     const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id));
     for(const r of [...regionShapes,...surface]){
       const shape=make('path',{d:r.path,class:'selection','data-zone':key(r),'data-surface':String(!!r.surface)});
@@ -349,6 +354,11 @@ function mount(root=document, options={}) {
     if(r.thighSurface||r.lateralSurface||(r.torsoSurface&&r.id!=='chest')){
       const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:'center'});
       return rail?{...r,mark:path(rail.samples)}:null;
+    }
+    if(r.footSurface){
+      const y=1402;let lo=box.x,hi=box.x+box.width;while(lo<hi&&!inside(lo,y))lo++;while(hi>lo&&!inside(hi,y))hi--;
+      const samples=Array.from({length:21},(_,i)=>{const u=(i-10)/10;return [(lo+hi)/2+u*(hi-lo)*.32,y+u*u*6];});
+      if(samples.every(p=>inside(...p)))return {...r,mark:path(samples)};
     }
     if(r.neckRail?.length>5)return {...r,mark:path(r.neckRail)};
     if(r.shoulderSurface){
@@ -486,10 +496,10 @@ function mount(root=document, options={}) {
       const unit=transform?1/Math.hypot(transform.a,transform.b):0;
       // Foot landmarks are especially narrow at full-body scale. A near miss
       // may offer a confirmed selection, but never marks from outside the art.
-      const nearTapIds=new Set(['achilles','jAnkle','ankleInner','ankleOuter','lateralRibs']);
+      const nearTapIds=new Set(['jFoot','achilles','jAnkle','ankleInner','ankleOuter','lateralRibs']);
       if(unit){
         const targets=pathList.filter(({r,shape})=>{
-          if(!nearTapIds.has(r.id))return false;
+          if(!nearTapIds.has(r.id)||(r.id==='jFoot'&&p.y<1362))return false;
           const b=shape.getBBox(),pad=(r.id==='lateralRibs'?2:6)*unit;
           return p.x>=b.x-pad&&p.x<=b.x+b.width+pad&&p.y>=b.y-pad&&p.y<=b.y+b.height+pad;
         });
@@ -530,6 +540,7 @@ function mount(root=document, options={}) {
     const outerNeck=pathList.find(hit=>hit.neckShape&&p.y<270&&hit.neckShape.isPointInFill(p));
     if(outerNeck){selectHit(outerNeck,p);return;}
     let hits=pathList.filter(({shape})=>shape.isPointInFill(p));
+    const foot=hits.find(({r})=>r.footSurface);if(foot&&p.y>=1362){selectHit(foot,p);return;}
     // At the upper edge, avoid eating a side-neck tap that already hits the
     // actual neck landmark. The clear lower center still selects directly.
     const tapMatrix=svg.getScreenCTM();

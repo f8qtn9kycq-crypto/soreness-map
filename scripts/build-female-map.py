@@ -69,6 +69,24 @@ rear_hair = [
 face = [
  {'fill':'none','stroke':'#736c55','stroke-width':'2','stroke-linecap':'round','d':'M280 128 Q290 122 300 126 M340 126 Q350 122 360 128 M283 140 Q290 144 297 140 M343 140 Q350 144 357 140 M319 145 Q315 159 322 159 M305 178 Q320 185 335 178 M278 205 Q320 232 362 205'},
 ]
+# Reference-guided side part, swept updo and sparse open-eye features.
+front_hair[1]['d']='M257 135 C252 85 276 42 320 42 C365 42 388 84 383 135 L376 134 Q376 113 367 102 C335 100 299 86 281 65 C269 82 264 111 265 137 Z'
+front_hair[3]['d']='M281 59 C307 68 343 92 370 97 M294 49 C319 56 346 74 366 88'
+front_hair[4]['d']='M279 76 Q314 101 355 102'
+rear_hair[2]['d']='M1110 109 C1112 85 1144 71 1164 86 C1188 104 1172 136 1149 150 C1128 164 1105 145 1110 109 Z'
+rear_hair[3]['d']='M1120 105 C1125 87 1151 84 1164 96 M1118 123 Q1144 124 1168 102 M1125 142 Q1151 139 1170 119 M1087 135 Q1099 153 1120 151 M1190 136 Q1178 156 1159 155 M1107 176 Q1120 179 1130 157 M1178 176 Q1164 181 1153 161'
+face=[{'fill':'none','stroke':'#736c55','stroke-width':'2','stroke-linecap':'round','d':'M280 128 Q290 123 300 127 M340 127 Q350 123 360 128 M281 140 Q290 133 299 140 Q290 146 281 140 M341 140 Q350 133 359 140 Q350 146 341 140 M319 147 Q315 160 322 160 M307 179 Q320 175 333 179 M309 183 Q320 187 331 183 M278 205 Q320 232 362 205'}, {'fill':'#736c55','stroke':'none','d':'M287 139 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 M347 139 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0'}]
+# Toe separations in front; heel/arch cues at back. Original silhouettes stay fixed.
+feet={}
+for view,axis,center in [('F',320,270),('B',1143,1090)]:
+ paths=[]
+ if view=='F':
+  d='M250 1405 q-1 8 -4 12 M259 1408 l-2 10 M268 1409 l-1 10 M277 1408 l0 9 M285 1405 l1 10'
+ else:
+  d='M1076 1364 Q1070 1381 1077 1391 Q1087 1397 1098 1389 M1068 1405 Q1086 1409 1103 1403'
+ for mirror in [False,True]:
+  paths.append({'fill':'none','stroke':'#736c55','stroke-width':'2','stroke-linecap':'round','d':d,**({'transform':f'translate({2*axis} 0) scale(-1 1)'} if mirror else {})})
+ feet[view]=paths
 chin = 'M278 205 C293 225 307 231 320 231 C333 231 347 225 362 205'
 
 outlines=[body_f+head_f,body_b+head_b]
@@ -85,7 +103,19 @@ def hair(view):
   return {'hairBack':'','hairFront':'','hairLines':[],'frontHair':palette}
  return {'hairBack':'','hairFront':'','hairLines':[],'rearHair':rear_hair}
 
-views={view:{'viewBox':view_boxes[view][0],'outline':outlines[n],'art':([{'slug':'head','path':chin}] if view=='F' else []),'face':(face if view=='F' else []),**hair(view)} for n,view in enumerate(['F','B'])}
+views={view:{'viewBox':view_boxes[view][0],'outline':outlines[n],'art':([{'slug':'head','path':chin}] if view=='F' else []),'face':(face if view=='F' else []),'feet':feet[view],**hair(view)} for n,view in enumerate(['F','B'])}
+
+# Keep the legacy outline immutable; new recordings opt into a localized foot pose.
+def foot_pose(body, view):
+ if view=='F': return body+head_f
+ a=segments('m'+body[1:])
+ # Replace only the two foot runs; re-enter relative cubic commands at exact anchors.
+ spans=[(81,93,'C1208 1377 1214 1388 1228 1392 C1242 1397 1262 1405 1258 1414 C1254 1422 1236 1422 1220 1417 Q1203 1410 1187 1423 Q1172 1433 1168 1418 C1156 1420 1162 1380 1166.04 1350.34 c '),
+        (133,146,'C1118 1380 1126 1402 1121 1423 Q1117 1438 1096 1438 L1062 1438 Q1051 1436 1055 1423 C1057 1406 1076 1389 1075.28 1358.66 c ')]
+ for start,end,replacement in reversed(spans):body=body[:a[start][0]]+replacement+body[a[end+1][0]:]
+ return body+head_b
+views['F']['footPoseOutline']=foot_pose(body_f,'F')
+views['B']['footPoseOutline']=foot_pose(body_b,'B')
 
 def native(view,slug,side):
  # Upstream left/right are screen-side fragments. Convert to the recorder's anatomical side.

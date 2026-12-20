@@ -33,3 +33,11 @@
 #tap-candidates.cue-docked,#tap-head-notice.cue-docked{position:fixed;z-index:3;inset-inline:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:720px;margin:auto;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 9px #0003;max-height:50dvh;overflow:auto;overscroll-behavior:contain}
 #tap-head-notice.cue-docked{pointer-events:none}
 body:has(#tap-candidates.cue-docked:not([hidden])) #tap-head-notice.cue-docked{visibility:hidden}
+
+/* Display-only minimum width on small/touch layouts; stored geometry is unchanged.
+   Non-scaling stroke prevents a thick band covering neighbors when zoomed. */
+@media(max-width:600px),(pointer:coarse){
+ #tap-map .selected-mark{stroke-width:var(--mobile-mark-width,18px);vector-effect:none}
+ .summary-map .area-paint,#drawing .area-paint{stroke-width:4.5px;vector-effect:non-scaling-stroke}
+ #tap-map>path:first-of-type{stroke-width:var(--mobile-outline-width,5px);vector-effect:none}
+}

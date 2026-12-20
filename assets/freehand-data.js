@@ -48,6 +48,7 @@
   function stroke(value, saved) {
     if (!record(value) || !safeId(value.id) || !VIEWS.includes(value.view) || value.artVersion !== 'surface-v1') fail('筆畫識別或人體圖版本不正確。');
     if (!Array.isArray(value.points) || value.points.length < 1 || value.points.length > 2000) fail('每筆畫需要 1 至 2000 個座標。');
+    if(own(value,'pose')&&value.pose!=='reference-feet-v1')fail('足部圖形版本不正確。');
     const points = value.points.map(point => {
       if (!Array.isArray(point) || point.length !== 2 || point.some(n => typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 1)) fail('筆畫座標必須介於 0 與 1。');
       return [...point];
@@ -55,7 +56,7 @@
     if (typeof value.width !== 'number' || !Number.isFinite(value.width) || value.width < 0.001 || value.width > 0.2) fail('筆畫寬度不正確。');
     if (!(value.severity === null && !saved) && !(Number.isInteger(value.severity) && value.severity >= 0 && value.severity <= 10)) fail('請為每一筆畫評分（0 至 10）。');
     if (value.part !== null && !PARTS.includes(value.part)) fail('部位標籤不正確。');
-    return {id:value.id,view:value.view,artVersion:'surface-v1',points,width:value.width,severity:value.severity,part:value.part,note:text(value.note),...(own(value,'area')?{area:validateArea(value.area,value.view)}:{}),...(own(value,'location') ? {location:validateLocation(value.location)} : {})};
+    return {id:value.id,view:value.view,artVersion:'surface-v1',points,width:value.width,severity:value.severity,part:value.part,note:text(value.note),...(own(value,'pose')?{pose:value.pose}:{}),...(own(value,'area')?{area:validateArea(value.area,value.view)}:{}),...(own(value,'location') ? {location:validateLocation(value.location)} : {})};
   }
   function normalize(value, saved) {
     if (!record(value) || !validDate(value.date) || !Array.isArray(value.strokes) || value.strokes.length > 200 || (saved && !value.strokes.length)) fail('日期或筆畫數量不正確。');
@@ -67,6 +68,7 @@
       ids.add(item.id);
       return item;
     });
+    if(new Set(strokes.map(s=>s.pose||'legacy')).size>1)fail('同一紀錄不能混合不同足姿版本。');
     return {...(saved ? {id:value.id} : {}),date:value.date,workout:text(value.workout),strokes};
   }
   const validateDraft = value => normalize(value,false);
