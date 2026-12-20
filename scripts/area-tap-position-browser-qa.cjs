@@ -26,14 +26,14 @@ const site=process.argv[2]?pathToFileURL(process.argv[2]).href:(process.env.PROT
 }
 const model={
  F:[
-  ['R','traps','whole','右肩上方',204,309],['L','traps','whole','左肩上方',436,309],
+  ['R','traps','whole','右肩頸外側',204,309],['L','traps','whole','左肩頸外側',436,309],
   ['R','chest','inner','右胸內側（靠正中）',293,386],['L','chest','inner','左胸內側（靠正中）',347,386],
   ['R','chest','outer','右胸外側',242,376],['L','chest','outer','左胸外側',398,376],
   ['R','adductors','whole','右大腿內側',279,817],['L','adductors','whole','左大腿內側',361,817],
   ['R','itBand','whole','右大腿外側',217,817],['L','itBand','whole','左大腿外側',423,817],
  ],
  B:[
-  ['R','traps','whole','右肩上方',1253,315],['L','traps','whole','左肩上方',1033,315],
+  ['R','traps','whole','右肩頸外側',1253,315],['L','traps','whole','左肩頸外側',1033,315],
   ['R','adductors','whole','右大腿內側',1188,827],['L','adductors','whole','左大腿內側',1098,827],
   ['R','itBand','whole','右大腿外側',1247,827],['L','itBand','whole','左大腿外側',1039,827],
  ],

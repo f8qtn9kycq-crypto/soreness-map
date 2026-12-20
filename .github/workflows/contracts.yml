@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - run: node --test tests/freehand-data.test.cjs tests/freehand-location.test.cjs tests/freehand-trend.test.cjs tests/freehand-summary.test.cjs tests/freehand-anatomy.test.cjs
+      - run: node --test tests/area-record-data.test.cjs tests/area-art-alignment.test.cjs tests/freehand-data.test.cjs tests/freehand-location.test.cjs tests/freehand-trend.test.cjs tests/freehand-summary.test.cjs tests/freehand-anatomy.test.cjs
       - run: node --check assets/freehand-app.js && node --check assets/freehand-art.js
       - run: node tests/phase1.test.cjs
       - run: node tests/female-map.test.cjs
@@ -28,11 +28,14 @@ jobs:
       - name: 自由塗畫使用情境
         env:
           PLAYWRIGHT_MODULE_PATH: ${{ runner.temp }}/soreness-browser/node_modules/playwright
+          APP_URL: http://127.0.0.1:8770/?record=draw
         run: |
           python3 -m http.server 8770 --bind 127.0.0.1 > "$RUNNER_TEMP/soreness-http.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           node -e 'async function ready(){for(let n=0;n<30;n++){try{const r=await fetch("http://127.0.0.1:8770/");if(r.ok)return;}catch{}await new Promise(r=>setTimeout(r,100));}process.exit(1)}ready()'
+          node scripts/area-record-browser-qa.cjs
+          node scripts/area-record-compatibility-qa.cjs
           node scripts/freehand-browser-qa.cjs
           node scripts/freehand-gesture-qa.cjs
           node scripts/slider-tabs-qa.cjs

@@ -36,6 +36,15 @@
     if (!record(value) || !Array.isArray(value.regions) || !value.regions.length || value.regions.length > LOCATION_REGIONS.length || value.regions.some(id => !LOCATION_REGIONS.includes(id)) || new Set(value.regions).size !== value.regions.length || ![null,'R','L'].includes(value.side) || ![null,'inner','outer','front','back'].includes(value.surface)) fail('體表位置格式不正確。');
     return {regions:[...value.regions],side:value.side,surface:value.surface};
   }
+  // Optional numeric area marks share the existing v2 stroke contract.
+  // No imported SVG/HTML is accepted. Absent metadata preserves old records.
+  const AREA_IDS = new Set([...PARTS.map(p=>p.split('.')[0]),'head','neckBase','sternum','lateralRibs','gaohuang','backWaistSide','backWaistMiddle','hipSide','hipBackInner','kneeOuter','kneeInner','kneeBelow','ankleOuter','ankleInner']);
+  function validateArea(area,view) {
+    if(!record(area)||typeof area.key!=='string'||!Array.isArray(area.label)||area.label.length!==2||area.label.some(s=>typeof s!=='string'||!s.trim()||s.length>120))fail('點選區域格式不正確。');
+    const [v,side,id,zone,lane,...rest]=area.key.split(':');
+    if(v!==view||!['F','B'].includes(v)||!['R','L','C'].includes(side)||!AREA_IDS.has(id)||!['whole','inner','center','outer'].includes(zone)||rest.length||(lane!==undefined&&!['inner','center','outer'].includes(lane))||((side==='C')!==['head','neckBase','sternum'].includes(id)))fail('點選區域格式不正確。');
+    return {key:area.key,label:[...area.label]};
+  }
   function stroke(value, saved) {
     if (!record(value) || !safeId(value.id) || !VIEWS.includes(value.view) || value.artVersion !== 'surface-v1') fail('筆畫識別或人體圖版本不正確。');
     if (!Array.isArray(value.points) || value.points.length < 1 || value.points.length > 2000) fail('每筆畫需要 1 至 2000 個座標。');
@@ -46,7 +55,7 @@
     if (typeof value.width !== 'number' || !Number.isFinite(value.width) || value.width < 0.001 || value.width > 0.2) fail('筆畫寬度不正確。');
     if (!(value.severity === null && !saved) && !(Number.isInteger(value.severity) && value.severity >= 0 && value.severity <= 10)) fail('請為每一筆畫評分（0 至 10）。');
     if (value.part !== null && !PARTS.includes(value.part)) fail('部位標籤不正確。');
-    return {id:value.id,view:value.view,artVersion:'surface-v1',points,width:value.width,severity:value.severity,part:value.part,note:text(value.note),...(own(value,'location') ? {location:validateLocation(value.location)} : {})};
+    return {id:value.id,view:value.view,artVersion:'surface-v1',points,width:value.width,severity:value.severity,part:value.part,note:text(value.note),...(own(value,'area')?{area:validateArea(value.area,value.view)}:{}),...(own(value,'location') ? {location:validateLocation(value.location)} : {})};
   }
   function normalize(value, saved) {
     if (!record(value) || !validDate(value.date) || !Array.isArray(value.strokes) || value.strokes.length > 200 || (saved && !value.strokes.length)) fail('日期或筆畫數量不正確。');

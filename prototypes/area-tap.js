@@ -1,10 +1,11 @@
-(() => {
-  'use strict';
-  const $=id=>document.getElementById(id), svg=$('map'), NS='http://www.w3.org/2000/svg';
+(function(){
+'use strict';
+function mount(root=document, options={}) {
+  const $=id=>root.querySelector('#'+(options.prefix||'')+id), svg=$('map'), NS='http://www.w3.org/2000/svg';
   const map=window.FEMALE_MAP, regions=new Map(window.detailedLocations.regions.map(r=>[r.id,r]));
   const labels={
-    zh:{eyebrow:'互動預覽 · 不會儲存',title:'點選痠痛部位',area:'點選部位',draw:'手繪',F:'正面',B:'背面',tip:'點一下人體，即可選取整塊。',brush:'用手指畫出範圍；不會儲存。',outside:'這裡沒有可選部位。',pick:'這裡有重疊部位，請選一個。',picker:'選擇部位',alternate:'也可用部位清單',map:'人體示意',removed:'已取消',removeLabel:'移除',drawn:'已標出手繪範圍。',clear:'清除手繪',limit:'此圖只記錄感覺的位置，不辨識肌肉傷病，也不會讀取或儲存任何紀錄。',R:'右',L:'左',traps:'肩上方',adductors:'大腿內側',itBand:'大腿外側',inner:'胸內側（靠胸骨）',outer:'胸外側（靠手臂）'},
-    en:{eyebrow:'Interactive preview · nothing is saved',title:'Select a sore area',area:'Tap an area',draw:'Draw',F:'Front',B:'Back',tip:'Tap once to select an entire area.',brush:'Draw a range with one finger. Nothing is saved.',outside:'No selectable area here.',pick:'These areas overlap. Pick one.',picker:'Choose an area',alternate:'Choose from a list',map:'body diagram',removed:'Removed',removeLabel:'Remove',drawn:'Drawing marked.',clear:'Clear drawing',limit:'This diagram logs where you feel discomfort. It does not identify an injury, and no records are read or saved.',R:'Right ',L:'Left ',traps:'upper shoulder',adductors:'inner thigh',itBand:'outer thigh',inner:'inner chest (near sternum)',outer:'outer chest (near arm)'}
+    zh:{eyebrow:'互動預覽 · 不會儲存',title:'點選痠痛部位',area:'點選部位',draw:'手繪',F:'正面',B:'背面',tip:'點一下人體，即可選取整塊。',brush:'用手指畫出範圍；不會儲存。',outside:'這裡沒有可選部位。',pick:'這裡有重疊部位，請選一個。',picker:'選擇部位',alternate:'也可用部位清單',map:'人體示意',removed:'已取消',removeLabel:'移除',drawn:'已標出手繪範圍。',clear:'清除手繪',limit:'此圖只記錄感覺的位置，不辨識肌肉傷病，也不會讀取或儲存任何紀錄。',R:'右',L:'左',traps:'肩頸外側',adductors:'大腿內側',itBand:'大腿外側',inner:'胸內側（靠胸骨）',outer:'胸外側（靠手臂）'},
+    en:{eyebrow:'Interactive preview · nothing is saved',title:'Select a sore area',area:'Tap an area',draw:'Draw',F:'Front',B:'Back',tip:'Tap once to select an entire area.',brush:'Draw a range with one finger. Nothing is saved.',outside:'No selectable area here.',pick:'These areas overlap. Pick one.',picker:'Choose an area',alternate:'Choose from a list',map:'body diagram',removed:'Removed',removeLabel:'Remove',drawn:'Drawing marked.',clear:'Clear drawing',limit:'This diagram logs where you feel discomfort. It does not identify an injury, and no records are read or saved.',R:'Right ',L:'Left ',traps:'outer neck and shoulder',adductors:'inner thigh',itBand:'outer thigh',inner:'inner chest (near sternum)',outer:'outer chest (near arm)'}
   };
   Object.assign(labels.zh,{insideGap:'這裡還沒有可直接選的區域。可試局部放大，或用清單選。',tip:'點一下你覺得痠痛的位置。',alternate:'用清單選',more:'更多',area:'回到點選',draw:'手繪範圍',limit:'只標記感覺的位置，不辨識肌肉傷病。',inner:'胸內側（靠正中）',outer:'胸外側',directions:'人體方向',headArms:'肩頸與手臂',torso:'胸腹與背部',legs:'髖腿與腳',other:'其他部位',summary:n=>'已選 '+n+' 處'});
   Object.assign(labels.en,{insideGap:'No direct region here. Try zooming in or choosing from the list.',tip:'Tap where you feel sore.',alternate:'Choose from a list',more:'More',area:'Back to tapping',draw:'Draw an area',limit:'Marks where you feel sore, not a muscle injury.',inner:'inner chest (near center)',outer:'outer chest',directions:'Body view',headArms:'Neck, shoulders and arms',torso:'Chest, belly and back',legs:'Hips, legs and feet',other:'Other areas',summary:n=>n+' areas selected'});
@@ -22,9 +23,10 @@
     legs:['kneeOuter','kneeInner','kneeBelow','jAnkle','ankleOuter','ankleInner','hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
-  let zoom=null, zoomOpen=false;
+  let zoom=null, zoomOpen=false, recordedSelections=null;
   const zoomNames={zh:{open:'局部放大',close:'顯示全身',group:'放大部位',upper:'上半身',neck:'肩頸',chest:'胸部',back:'上背',ribs:'側肋',knee:'膝',ankle:'踝',heel:'腳跟'},en:{open:'Zoom in',close:'Full body',group:'Zoom region',upper:'Upper body',neck:'Neck and shoulders',chest:'Chest',back:'Upper back',ribs:'side ribs',knee:'knee',ankle:'ankle',heel:'heel'}};
   const zoomFrames={F:{ribs:[240,450,215,220],knee:[260,1016,180,185],ankle:[276,1314,155,195]},B:{heel:[1100,1304,155,195]}};
+  const headBottom={F:222,B:207};
   const centerZoomFrames={F:{neck:[320,220,412,400],chest:[320,391,275,150]},B:{neck:[1143,220,412,400],back:[1143,418,275,145]}};
   const zoomName=({part,side})=>side?t(side)+zoomNames[lang][part]:zoomNames[lang][part];
   const selected=new Map(), strokes={F:[],B:[]};
@@ -47,7 +49,7 @@
     neckBase:[0,1,26], sternum:[0,1,26], jThoracic:[0,1,12], jLumbar:[1,0,12], jSI:[1,.5,11]
   });
   const t=k=>labels[lang][k];
-  const name=r=>(r.side==='C'?'':t(r.side))+(r.surfaceLabel?.[lang==='zh'?0:1]||t(r.zone||r.id)||plain[r.id]?.[lang==='zh'?0:1]||regions.get(r.id)?.[lang]||r.id)+(r.lane?(lang==='zh'?' · ':' — ')+laneLabels[lang][r.lane]:'');
+  const name=(r,language=lang)=>{const t=k=>labels[language][k];return r.storedLabel?.[language==='zh'?0:1]||(r.side==='C'?'':t(r.side))+(r.surfaceLabel?.[language==='zh'?0:1]||t(r.zone||r.id)||plain[r.id]?.[language==='zh'?0:1]||regions.get(r.id)?.[language]||r.id)+(r.lane?(language==='zh'?' · ':' — ')+laneLabels[language][r.lane]:'');};
   const selectionKey=r=>key(r)+(r.lane?':'+r.lane:'');
   const pointAt=(x,y)=>new DOMPoint(x,y);
   const key=r=>[r.view,r.side,r.id,r.zone||'whole'].join(':');
@@ -74,8 +76,8 @@
   let expanded=false;
   function repaintSelection(restoreFocus=false){
     for(const {r,shape} of pathList) shape.setAttribute('aria-selected',String([...selected.values()].some(item=>key(item)===key(r))));
-    selectionLayer.replaceChildren(...[...selected.values()].filter(r=>r.view===view&&r.mark).map(r=>make('path',{
-      class:'selected-mark',d:r.mark,'data-mark':selectionKey(r)
+    selectionLayer.replaceChildren(...(recordedSelections||[...selected.values()]).filter(r=>r.view===view&&r.mark).map(r=>make('path',{
+      class:'selected-mark',d:r.mark,'data-mark':selectionKey(r),...(options.color?{stroke:options.color(r.severity??7),'stroke-width':(r.width||8/window.FREEHAND_ART.get(view).box[2])*window.FREEHAND_ART.get(view).box[2]}:{})
     })));
     const root=$('selected'), items=[...selected.values()];
     root.replaceChildren();
@@ -89,13 +91,13 @@
     }else expanded=false;
     for(const r of items){
       const item=node('button',name(r)+(r.view!==view?' · '+t(r.view):'')+' ×',()=>{
-        selected.delete(selectionKey(r));say(t('removed')+'：'+name(r));repaintSelection(true);
+        selected.delete(selectionKey(r));options.onToggle?.(r,false);say(t('removed')+'：'+name(r));repaintSelection(true);
       });
       item.className='remove';item.setAttribute('aria-label',t('removeLabel')+'：'+name(r));
       list.append(item);
     }
     if(strokes[view].length && mode==='draw') root.append(node('button',t('clear'),()=>{strokes[view]=[];renderMap();say(t('brush'));$('back-to-tap').focus();}));
-    if(restoreFocus)(disclosure||root.querySelector('button')||$('views').querySelector('[aria-pressed="true"]')).focus();
+    if(restoreFocus)(options.prefix?$('map-zoom'):(disclosure||root.querySelector('button')||$('views').querySelector('[aria-pressed="true"]'))).focus();
     const head=[...selected.values()].find(r=>r.view===view&&r.id==='head');
     const notice=$('head-notice');
     notice.hidden=!head||mode!=='area';
@@ -111,10 +113,14 @@
   }
   function toggle(r, restoreFocus=false) {
     const id=selectionKey(r);
+    const adding=!selected.has(id),previous=selected.get(id);
+    if(adding&&options.canAdd&&!options.canAdd())return;
     if(selected.has(id)){ selected.delete(id);say(t('removed')+'：'+name(r)); }
     else { selected.set(id,r);say(name(r)); }
     $('candidates').hidden=true;feedback();
+    options.onToggle?.(adding?r:previous,adding);
     repaintSelection(restoreFocus);
+    say(selected.has(id)?name(r):t('removed')+'：'+name(r));
   }
   function syncMapZoom(){
     const whole=window.FREEHAND_ART.get(view).box;
@@ -158,11 +164,11 @@
     syncMapZoom();
     svg.setAttribute('aria-label',t(view)+' '+t('map'));
     svg.dataset.mode=mode;svg.replaceChildren();pathList=[];
-    const defs=make('defs'), bodyClip=make('clipPath',{id:'body-clip'});
+    const defs=make('defs'), bodyClip=make('clipPath',{id:(options.prefix||'')+'body-clip'});
     bodyClip.append(make('path',{d:art.outline}));defs.append(bodyClip);svg.append(defs);
     outline=make('path',{d:art.outline,fill:'#fcebdc',stroke:'#72594c','stroke-width':3});
     svg.append(outline);
-    const areas=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});svg.append(areas);
+    const areas=make('g',{'clip-path':'url(#'+(options.prefix||'')+'body-clip)',class:'on-body'});svg.append(areas);
     // Surface-location shapes are broad landmarks, not individual muscle paths.
     // Coordinates are authored in the unchanged front/back artwork. Mirroring
     // respects the person's actual side (their right is screen-left only in front).
@@ -196,7 +202,22 @@
         ['jShoulder',[[975,307],[1011,309],[1033,326],[1020,338],[994,338],[972,329]]],
         ['rearDelt',[[972,329],[994,338],[1020,338],[1033,326],[1051,337],[1040,356],[1013,369],[975,370]]]
       ];
-      return positions.map(([id,points])=>({...location(side,id,null,points),shoulderSurface:true}));
+      return positions.map(([id,points])=>{
+        const r={...location(side,id,null,points),shoulderSurface:true};
+        if(id!=='traps')return r;
+        const left=view==='F'?side==='R':side==='L',axis=horizontalCenter,rows=[];
+        // Follow this side's actual silhouette, not a mirrored neck estimate.
+        // A narrow inset band connects the shoulder to the outside of the neck.
+        for(let y=headBottom[view]+4;y<=300;y+=2){
+          let x=axis+(left?-155:155),step=left?1:-1;
+          while(Math.abs(x-axis)>12&&!outline.isPointInFill(pointAt(x,y)))x+=step;
+          if(Math.abs(x-axis)>20)rows.push([x,y]);
+        }
+        const rail=rows.map(([x,y])=>[x+(left?6:-6),y]);
+        const band=[...rows.slice().reverse(),...rows.map(([x,y])=>[x+(left?12:-12),y])];
+        const d=band.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ')+'Z';
+        return {...r,path:r.path+' '+d,neckBand:d,neckRail:rail};
+      });
     }
     // Authored surface cross-sections: outer edge, two lane splits, midline.
     // These are selectable felt locations, not individual anatomy.
@@ -263,12 +284,12 @@
       const pts=[...rows.map(([y,w])=>[axis-w,y]),...[...rows].reverse().map(([y,w])=>[axis+w,y])];
       return {...location('C',id,null,pts),headNeckSurface:true,surfaceLabel:label};
     };
-    // Shape follows the real silhouette (including ears); the y=230 seam
-    // separates head from the neck without changing the underlying artwork.
-    surface.push(centerPatch('head',[[0,112],[230,112]],['頭部','head']));
+    // The visible jaw/nape ends at different heights in each view. The head
+    // never extends down the exposed neck; the artwork itself stays unchanged.
+    surface.push(centerPatch('head',[[0,112],[headBottom[view],112]],['頭部','head']));
     // The center patch starts under the neck; side-neck landmarks keep their
     // original area and don't have to compete with another center target.
-    surface.push(centerPatch('neckBase',[[269,4],[287,5],[303,6],[307,27],[315,28],[323,25],[338,21]],['頸肩正中（脖子下方）','center below the neck']));
+    surface.push(centerPatch('neckBase',[[headBottom[view],6],[250,4],[269,4],[287,5],[303,6],[307,27],[315,28],[323,25],[338,21]],['頸部正中','center of neck']));
     if(view==='F'){
       const center=location('C','sternum',null,[[304,342],[336,342],[336,440],[304,440]]);
       surface.push({...center,midlineSurface:true,surfaceLabel:['胸口正中（胸骨）','chest center (sternum)']});
@@ -276,13 +297,14 @@
     const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id));
     for(const r of [...regionShapes,...surface]){
       const shape=make('path',{d:r.path,class:'selection','data-zone':key(r),'data-surface':String(!!r.surface)});
-      areas.append(shape);pathList.push({r,shape});
+      const neckShape=r.neckBand?make('path',{d:r.neckBand,fill:'transparent',stroke:'none','pointer-events':'none','aria-hidden':'true'}):null;
+      areas.append(shape);if(neckShape)areas.append(neckShape);pathList.push({r,shape,neckShape});
     }
     const decoration=make('g',{class:'on-body'});
     decoration.innerHTML=art.decoration;
     svg.append(decoration);
-    selectionLayer=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});
-    drawingLayer=make('g',{'clip-path':'url(#body-clip)',class:'on-body'});
+    selectionLayer=make('g',{'clip-path':'url(#'+(options.prefix||'')+'body-clip)',class:'on-body'});
+    drawingLayer=make('g',{'clip-path':'url(#'+(options.prefix||'')+'body-clip)',class:'on-body'});
     svg.append(selectionLayer,drawingLayer);
     repaintStrokes();repaintSelection();
     const opts=new Map();
@@ -295,6 +317,7 @@
     $('candidates').hidden=true;
   }
   function repaintStrokes(){
+    if(options.paint){drawingLayer.innerHTML=options.paint(view);drawingLayer.querySelectorAll('.paint').forEach(p=>p.classList.add('recorded-freehand'));return;}
     const lines=[...strokes[view], ...(gesture?.points ? [gesture.points]:[])];
     drawingLayer.replaceChildren(...lines.map(points=>make('path',{
       d:points.length===1?`M ${points[0].x} ${points[0].y} l .1 0`:points.map((p,i)=>`${i?'L':'M'} ${p.x} ${p.y}`).join(' '),
@@ -327,6 +350,7 @@
       const rail=window.areaTapLineLane.trace({x:at.x,y:at.y,outerOnLeft:sideLeft,inside,height:box.height,preferSide:'center'});
       return rail?{...r,mark:path(rail.samples)}:null;
     }
+    if(r.neckRail?.length>5)return {...r,mark:path(r.neckRail)};
     if(r.shoulderSurface){
       // Trace an inset from the painted silhouette within this exact region.
       // The tops run across; the outer shoulder follows the side downward.
@@ -344,8 +368,8 @@
       const inset=across||outerShoulder?3:7;
       const step=outerShoulder?1:2;
       for(let major=start+inset;major<=start+span-inset;major+=step){
-        // Stop the shoulder rail before it turns inward onto the neck.
-        if(r.id==='traps'&&Math.abs(major-(r.view==='F'?320:1143))<48){retain();continue;}
+        // Follow the outer neck while keeping the center-neck patch separate.
+        if(r.id==='traps'&&Math.abs(major-(r.view==='F'?320:1143))<26){retain();continue;}
         const row=[];
         for(let j=1;j<sweep;j++){
           const edge=minor+(across||sideLeft?j:sweep-j);
@@ -503,11 +527,13 @@
       }else feedback(t('outside'));
       return;
     }
+    const outerNeck=pathList.find(hit=>hit.neckShape&&p.y<270&&hit.neckShape.isPointInFill(p));
+    if(outerNeck){selectHit(outerNeck,p);return;}
     let hits=pathList.filter(({shape})=>shape.isPointInFill(p));
     // At the upper edge, avoid eating a side-neck tap that already hits the
     // actual neck landmark. The clear lower center still selects directly.
     const tapMatrix=svg.getScreenCTM();
-    const centerCore=Math.min(4,1.3/Math.hypot(tapMatrix?.a??1,tapMatrix?.b??0));
+    const centerCore=p.y<250?6:Math.min(4,1.3/Math.hypot(tapMatrix?.a??1,tapMatrix?.b??0));
     if(p.y<319&&Math.abs(p.x-(view==='F'?320:1143))>centerCore&&hits.some(({r})=>r.id==='scm'||r.id==='jNeck')){
       hits=hits.filter(({r})=>r.id!=='neckBase');
     }
@@ -745,7 +771,7 @@
           const x=dx*px*unit,y=dy*px*unit,pt=pointAt(p.x+x,p.y+y);
           if(![.35,.7,1].every(f=>outline.isPointInFill(pointAt(p.x+f*x,p.y+f*y))))continue;
           for(const hit of pathList){
-            if(options.some(x=>key(x.hit.r)===key(hit.r))||!hit.shape.isPointInFill(pt)||!selectionAt(hit,pt))continue;
+            if((hit.r.id==='head'&&p.y>headBottom[view])||options.some(x=>key(x.hit.r)===key(hit.r))||!hit.shape.isPointInFill(pt)||!selectionAt(hit,pt))continue;
             options.push({hit,pt});
             if(options.length>=3)break;
           }
@@ -754,6 +780,7 @@
         if(options.length)break;
       }
     }
+    if(options.length===1){selectHit(options[0].hit,options[0].pt);return;}
     if(options.length){
       candidates.replaceChildren(...options.map(({hit,pt})=>{
         const possible=selectionAt(hit,pt);
@@ -768,22 +795,24 @@
     if(match){selectHit(match,null);event.target.value='';}
   });
   function sync(){
-    document.documentElement.lang=lang==='zh'?'zh-Hant':'en';
+    if(!options.prefix)document.documentElement.lang=lang==='zh'?'zh-Hant':'en';
     for(const id of ['eyebrow','title','limit'])$(id).textContent=t(id);
     $('language').textContent=lang==='zh'?'EN':'中文';
     $('alternative').querySelector('summary').textContent=t('alternate');
     $('alternative').hidden=mode!=='area';$('picker-label').textContent=t('picker');
     $('more').hidden=mode==='draw';$('more').querySelector('summary').textContent=t('more');
     $('back-to-tap').hidden=mode!=='draw';$('views').setAttribute('aria-label',t('directions'));$('tip').textContent=t('tip');
-    for(const b of document.querySelectorAll('button[data-mode],button[data-view]')){
+    for(const b of root.querySelectorAll('button[data-mode],button[data-view]')){
       const value=b.dataset.mode||b.dataset.view;
       b.textContent=t(value);b.setAttribute('aria-pressed',String(value===(b.dataset.mode?mode:view)));
     }
     feedback(mode==='draw'?t('brush'):'');renderMap();if(mode==='area')say('');
   }
-  for(const b of document.querySelectorAll('button[data-mode],button[data-view]')) b.addEventListener('click',()=>{
+  for(const b of root.querySelectorAll('button[data-mode],button[data-view]')) b.addEventListener('click',()=>{
     if(zoom?.part!=='upper')zoom=null;
     zoomOpen=false;
+    if(options.onDraw&&b.dataset.mode==='draw'){options.onDraw();return;}
+    if(b.dataset.view)options.onView?.(b.dataset.view);
     if(b.dataset.mode){mode=b.dataset.mode;$('more').open=false;$('alternative').open=false;}else view=b.dataset.view;
     gesture=null;sync();
     if(b.dataset.mode)(mode==='draw'?$('back-to-tap'):$('views').querySelector('[aria-pressed="true"]')).focus();
@@ -801,4 +830,22 @@
   });
   $('language').addEventListener('click',()=>{lang=lang==='zh'?'en':'zh';sync();});
   sync();
+  return Object.freeze({
+    update(state){
+      gesture=null;lang=state.lang;view=state.view;selected.clear();
+      recordedSelections=state.selections.map(item=>({...item.region,mark:item.mark,severity:item.severity,width:item.width,strokeId:item.id}));
+      for(const item of recordedSelections)selected.set(selectionKey(item),item);
+      sync();
+    },
+    serialize(r){
+      const a=window.FREEHAND_ART.get(r.view),path=make('path',{d:r.mark||'M'+(r.labelPoint||[a.box[0]+a.box[2]/2,140]).join(' ')});
+      const len=path.getTotalLength(),count=Math.max(1,Math.ceil(len/2));
+      const points=Array.from({length:count+1},(_,i)=>{const p=path.getPointAtLength(len*i/count);return [(p.x-a.box[0])/a.box[2],(p.y-a.box[1])/a.box[3]];});
+      return {area:{key:selectionKey(r),label:[name(r,'zh'),name(r,'en')]},points,width:8/a.box[2]};
+    },
+    region(area){const [view,side,id,zone,lane]=area.key.split(':');return {view,side,id,storedLabel:area.label,...(zone!=='whole'?{zone}:{}),...(lane?{lane}:{})};}
+  });
+}
+window.AREA_TAP=Object.freeze({mount});
+if(document.getElementById('map'))mount();
 })();

@@ -4,13 +4,29 @@
 <nav id="navigation" aria-label="頁面"><button data-tab="record" type="button">記錄</button><button data-tab="trend" type="button">趨勢</button><button data-tab="history" type="button">總結</button></nav>
 <p id="status" role="status" aria-live="polite"></p><div id="storage-warning" role="alert" hidden></div>
 <section id="record" aria-labelledby="record-title"><h2 id="record-title" class="sr">畫出痠痛範圍</h2>
-<div id="view-controls" class="toolbar"></div>
+<div id="record-method" class="toolbar"><button type="button" data-record-method="area" class="on">點選部位</button><button type="button" data-record-method="draw">手繪</button></div><div id="area-record"><div hidden><span id="tap-eyebrow"></span><span id="tap-title"></span><button id="tap-language" type="button"></button></div><div class="views" id="tap-views" role="group" aria-label="人體方向"><button type="button" data-view="F" aria-pressed="true">正面</button><button type="button" data-view="B" aria-pressed="false">背面</button><button id="tap-map-zoom" type="button" aria-controls="tap-zoom-options" aria-expanded="false">局部放大</button></div>
+<div id="tap-zoom-options" class="row" role="group" aria-label="放大部位" hidden></div>
+<svg xmlns="http://www.w3.org/2000/svg" id="tap-map" class="map" data-mode="area" role="img" aria-label="正面人體示意"></svg>
+<p id="tap-status" class="sr-only" role="status"></p>
+<p id="tap-head-notice" class="muted" hidden></p>
+<p id="tap-tip">點一下你覺得痠痛的位置。</p>
+<p id="tap-feedback" class="muted" hidden></p>
+<div id="tap-candidates" class="row" hidden></div>
+<div id="tap-selected" class="row selected" hidden></div>
+<button type="button" id="tap-back-to-tap" data-mode="area" hidden>回到點選</button>
+<div class="tools">
+<details id="tap-alternative"><summary>用清單選</summary><label><span id="tap-picker-label" class="sr-only">選擇部位</span><select id="tap-picker"></select></label></details>
+<details id="tap-more"><summary>更多</summary><button type="button" data-mode="draw">手繪範圍</button><p id="tap-limit" class="muted">只標記感覺的位置，不辨識肌肉傷病。</p></details>
+</div>
+</div>
+<div id="freehand-record"><div id="view-controls" class="toolbar"></div>
 <p id="draw-hint" class="hint" hidden></p>
 <div class="canvas-wrap"><svg id="drawing" role="group" tabindex="0" aria-label="痠痛範圍畫布"></svg><span id="mode-label"></span></div>
 <div id="tools" class="toolbar"></div>
 <div id="zoom-tools" class="toolbar"></div>
 
 <details id="point-alternative"><summary id="point-title"></summary><p id="point-hint" class="hint"></p><div class="toolbar"><label id="point-x-label" for="point-x"></label><input id="point-x" type="range" min="0" max="100" value="50"><label id="point-y-label" for="point-y"></label><input id="point-y" type="range" min="0" max="100" value="50"></div><button id="add-point" type="button"></button></details>
+</div><div id="area-undo" class="toolbar"><button type="button" data-action="area-undo">復原</button></div>
 <div id="stroke-list"></div>
 <details><summary id="entry-options-title"></summary><label id="date-label" for="date"></label><input id="date" type="date"><label id="workout-label" for="workout"></label><input id="workout" maxlength="10000"></details>
 <div class="toolbar"><button id="save" type="button" class="primary"></button><button id="clear" type="button"></button></div>
@@ -22,5 +38,5 @@
 <footer><p id="medical"></p><a href="PRIVACY.md" id="privacy-link"></a> · <a href="THIRD-PARTY-NOTICES.md" id="art-link"></a></footer>
 </main>
 <section id="editor" aria-labelledby="editor-title" hidden><div class="editor-top"><h2 id="editor-title"></h2><button id="close-editor" type="button"></button></div><label for="severity" id="severity-label"></label><output id="severity-value" for="severity" aria-live="polite"></output><div class="severity-row"><button id="less" type="button" aria-label="降低程度">−</button><input id="severity" type="range" min="0" max="10" step="1" value="7"><button id="more" type="button" aria-label="提高程度">＋</button></div><div class="severity-ends"><span id="zero-label"></span><span id="ten-label"></span></div><details id="stroke-options"><summary id="stroke-options-title"></summary><label id="part-label" for="part"></label><select id="part"></select><label id="note-label" for="note"></label><textarea id="note" maxlength="10000"></textarea></details><button id="remove" type="button"></button></section>
-<script src="assets/female-map.js"></script><script src="prototypes/detailed-locations.js"></script><script src="assets/freehand-art.js"></script><script src="assets/freehand-data.js"></script><script src="assets/freehand-location.js"></script><script src="assets/freehand-trend.js"></script><script src="assets/freehand-summary-geometry.js"></script><script src="assets/freehand-summary.js"></script><script src="assets/freehand-anatomy.js"></script><script src="assets/freehand-app.js"></script>
+<script src="assets/female-map.js"></script><script src="prototypes/detailed-locations.js"></script><script src="assets/freehand-art.js"></script><script src="assets/freehand-data.js"></script><script src="assets/freehand-location.js"></script><script src="assets/freehand-trend.js"></script><script src="assets/freehand-summary-geometry.js"></script><script src="assets/freehand-summary.js"></script><script src="assets/freehand-anatomy.js"></script><script src="prototypes/area-tap-line-lanes.js"></script><script src="prototypes/area-tap.js"></script><script src="assets/freehand-app.js"></script>
 </body></html>

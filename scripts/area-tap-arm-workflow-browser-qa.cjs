@@ -55,7 +55,7 @@ const url=pathToFileURL(path.resolve(__dirname,'../prototypes/area-tap.html')).h
  });
  assert.deepEqual(await marks(),['B:C:neckBase:whole']);
  await page.locator('#map-zoom').press('Escape');assert.deepEqual(await marks(),['B:C:neckBase:whole']);
- await selected.locator('summary').click();await selected.getByRole('button',{name:/移除.*頸肩正中/}).click();
+ await selected.locator('summary').click();await selected.getByRole('button',{name:/移除.*頸部正中/}).click();
  assert.deepEqual(await marks(),[]);assert.match(await selected.locator('summary').textContent(),/2/);
  await view('F');assert.deepEqual(await marks(),['F:C:sternum:whole']);assert.equal(await mark.getAttribute('d'),line);
  assert.equal(await selected.locator('.remove').count(),2);assert.equal(await getStorage(),initial);
