@@ -33,7 +33,7 @@ const near=(a,b)=>b.every((v,i)=>Math.abs(v-a[i])<=8);
       },{key:draftKey,original,severity});
       await page.reload();
       for(const theme of ['light','dark']){
-       await page.emulateMedia({colorScheme:theme});
+       await page.emulateMedia({colorScheme:theme});await page.evaluate(theme=>window.SORENESS_THEME?.apply(theme),theme);
        for(const enlarged of [false,true]){
         if(enlarged){await page.locator('#tap-map-zoom').click();await page.locator('[data-zoom-slice="'+zoom+'"]').click();}
         await g.scrollIntoViewIfNeeded();

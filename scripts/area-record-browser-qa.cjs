@@ -16,35 +16,7 @@ const profiles=[[320,640],[390,844],[412,915],[430,900],[900,430]];
  const draft=async()=>{await storageIdle(page);return page.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage).load().draft);};
  const clear=async()=>{if((await draft()).strokes.length)await page.locator('#clear').click();};
  const choose=async(key,x,y)=>{await clear();await tap(x,y);const d=await draft();assert.equal(d.strokes.length,1,JSON.stringify({engine:engine.name(),width,height,key,choices:await candidates.innerText(),feedback:await page.locator('#tap-feedback').innerText(),status:await page.locator('#status').innerText(),localStatus:await page.locator('#tap-status').innerText()}));assert.equal(d.strokes[0].area.key,key);assert.equal(d.strokes[0].severity,null);assert.equal(await candidates.isVisible(),false);assert.equal(await page.locator('#editor').isVisible(),false);return d.strokes[0];};
- // All four neck/shoulder contours: a shoulder tap or outer-neck tap selects
- // the same connected shape. Center neck remains its own text-labeled area.
- for(const view of ['F','B']){
-  await page.locator('#area-record [data-view='+view+']').click();const axis=view==='F'?320:1143;
-  for(const enlarged of [false,true]){
-   if(enlarged){await page.locator('#tap-map-zoom').click();await page.locator('#area-record [data-zoom-slice=neck]').click();}
-   for(const left of [true,false]){
-    const side=view==='F'?(left?'R':'L'):(left?'L':'R'),reflect=x=>left?x:2*axis-x;
-    const key=[view,side,'traps','whole'].join(':');
-    const shoulder=view==='F'?[216,298]:[1040,303];
-    const stroke=await choose(key,reflect(shoulder[0]),shoulder[1]);
-    const fact=await marks.evaluate(l=>{const len=l.getTotalLength(),g=l.ownerSVGElement,o=g.querySelector(':scope>path'),shape=g.querySelector('[data-zone="'+l.dataset.mark+'"]');let maxDistance=0;
-     const samples=Array.from({length:81},(_,i)=>l.getPointAtLength(len*i/80));
-     for(const p of samples){let distance=0;for(;distance<24;distance++){if(Array.from({length:16},(_,i)=>new DOMPoint(p.x+Math.cos(i*Math.PI/8)*distance,p.y+Math.sin(i*Math.PI/8)*distance)).some(q=>!o.isPointInFill(q)))break;}maxDistance=Math.max(maxDistance,distance);}
-     return{inside:samples.every(p=>o.isPointInFill(p)&&shape.isPointInFill(p)),rise:Math.max(...samples.map(p=>p.y))-Math.min(...samples.map(p=>p.y)),length:len,maxDistance};});
-    assert(fact.inside&&fact.rise>=60&&fact.length>110&&fact.maxDistance<16,JSON.stringify({view,side,enlarged,width,fact}));
-    await tap(reflect(shoulder[0]),shoulder[1]);assert.equal((await draft()).strokes.length,0,'same area toggles off');
-    // Find a practical point in this side's narrow outer-neck band.
-    const neck=await svg.evaluate((g,[axis,left])=>{const o=g.querySelector(':scope>path');let x=axis+(left?-100:100),y=246,step=left?1:-1;while(!o.isPointInFill(new DOMPoint(x,y)))x+=step;return[x+step*6,y]},[axis,left]);
-    await choose(key,...neck);assert.deepEqual((await draft()).strokes[0].points,stroke.points,'neck and shoulder yield one identical contour');
-    const upper=await svg.evaluate((g,[axis,left,y])=>{const o=g.querySelector(':scope>path');let x=axis+(left?-100:100),step=left?1:-1;while(!o.isPointInFill(new DOMPoint(x,y)))x+=step;return[x+step*6,y]},[axis,left,view==='F'?230:215]);
-    await choose(key,...upper);assert.deepEqual((await draft()).strokes[0].points,stroke.points);
-   }
-   for(const y of [view==='F'?226:211,view==='F'?238:223,260,325])await choose(view+':C:neckBase:whole',axis,y);
-   // Center neck must never offer a left/right/head chooser below the jaw/nape.
-   await choose(view+':C:head:whole',axis,139);assert.equal(await marks.count(),0,'head is text only');
-   if(enlarged)await page.locator('#tap-map-zoom').click();
-  }
- }
+ // Shoulder/neck split, head and center-neck cases live in issue24-browser-qa.cjs.
  await page.locator('#area-record [data-view=F]').click();
  for(const [x,y,part] of [[228,391,'chest:outer'],[258,391,'chest:center'],[286,391,'chest:inner'],[240,520,'obliques:whole'],[269,520,'abs:whole'],[290,520,'abs:inner'],[201,705,'hipSide:whole'],[201,760,'itBand:whole'],[260,810,'quads:whole'],[300,810,'adductors:whole'],[240,470,'lateralRibs:whole'],[258,1006,'jKnee:whole'],[239,979,'kneeOuter:whole'],[283,994,'kneeInner:whole'],[269,1043,'kneeBelow:whole'],[260,1320,'ankleOuter:whole'],[290,1320,'ankleInner:whole']]){
   for(const side of ['R','L']){if((height<500||width===320)&&y>970){await page.locator('#tap-map-zoom').click();await page.locator('#area-record [data-zoom-slice="'+(y<1200?'knee:':'ankle:')+side+'"]').click();}await choose('F:'+side+':'+part,side==='R'?x:640-x,y);if((height<500||width===320)&&y>970)await page.locator('#tap-map-zoom').click();}
@@ -67,7 +39,7 @@ const profiles=[[320,640],[390,844],[412,915],[430,900],[900,430]];
  const saved=await page.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage).load().entries);assert.deepEqual(saved[0].strokes.map(s=>s.severity),[0,7]);
  await page.locator('#backup-options').evaluate(e=>e.open=true);const dl=page.waitForEvent('download');await page.locator('#export-all').click();const file=await dl;const backup=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert.deepEqual(backup.drawEntries,saved);
  await page.setInputFiles('#import-file',{name:'roundtrip.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});await page.waitForFunction(()=>!document.querySelector('#import-file').value);assert.deepEqual(await page.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage).load().entries),saved);
- await page.locator('[data-tab=record]').click();await page.locator('[data-record-method=draw]').click();await page.locator('#drawing').scrollIntoViewIfNeeded();const line=await page.locator('#drawing').evaluate(g=>[[250,800],[250,850]].map(p=>{const q=new DOMPoint(...p).matrixTransform(g.getScreenCTM());return[q.x,q.y]}));await page.mouse.move(...line[0]);await page.mouse.down();await page.mouse.move(...line[1],{steps:8});await page.mouse.up();assert(!(await draft()).strokes[0].area);await page.locator('[data-record-method=area]').click();assert.equal(await page.locator('#tap-map .recorded-freehand').count(),1);
+ await page.locator('[data-tab=record]').click();await page.locator('#tap-more').evaluate(e=>e.open=true);await page.locator('#tap-more [data-mode=draw]').click();await page.locator('#drawing').scrollIntoViewIfNeeded();const line=await page.locator('#drawing').evaluate(g=>[[250,800],[250,850]].map(p=>{const q=new DOMPoint(...p).matrixTransform(g.getScreenCTM());return[q.x,q.y]}));await page.mouse.move(...line[0]);await page.mouse.down();await page.mouse.move(...line[1],{steps:8});await page.mouse.up();assert(!(await draft()).strokes[0].area);await page.locator('#return-to-area').click();assert.equal(await page.locator('#tap-map .recorded-freehand').count(),1);
  await page.locator('#clear').click();await page.locator('#area-undo button').click();assert.equal((await draft()).strokes.length,1);await clear();
  // Cancelled movement and a second finger must never create an area mark.
  const pos=await xy(216,298);await page.mouse.move(...pos);await page.mouse.down();await page.mouse.move(pos[0],pos[1]+35,{steps:5});await page.mouse.move(...pos);await page.mouse.up();assert.equal((await draft()).strokes.length,0);
@@ -77,7 +49,7 @@ const profiles=[[320,640],[390,844],[412,915],[430,900],[900,430]];
  await page.locator('#tap-alternative').evaluate(e=>e.open=true);await page.locator('#tap-picker').focus();await page.selectOption('#tap-picker','F:C:neckBase:whole');assert.equal((await draft()).strokes[0].area.key,'F:C:neckBase:whole');
  await page.locator('#language').click();assert.match(await page.locator('#stroke-list').innerText(),/center of neck/);
  await page.locator('#language').click();await clear();await page.locator('#tap-alternative').evaluate(e=>e.open=false);
- for(const theme of ['light','dark']){await page.emulateMedia({colorScheme:theme});await page.locator('#tap-map-zoom').click();await page.locator('#area-record [data-zoom-slice=neck]').click();await tap(216,298);await page.screenshot({path:artifact+'/'+engine.name()+'-'+width+'-'+height+'-'+theme+'-neck.png',fullPage:true});await page.locator('#tap-map-zoom').click();await clear();}
+ for(const theme of ['light','dark']){await page.emulateMedia({colorScheme:theme});await page.evaluate(theme=>SORENESS_THEME.apply(theme),theme);await page.locator('#tap-map-zoom').click();await page.locator('#area-record [data-zoom-slice=neck]').click();await tap(216,298);await page.screenshot({path:artifact+'/'+engine.name()+'-'+width+'-'+height+'-'+theme+'-neck.png',fullPage:true});await page.locator('#tap-map-zoom').click();await clear();}
  assert.deepEqual(errors,[]);await page.close();console.log('PASS',engine.name(),width,height,'home anatomy/touch/boundaries/persistence/backup/freehand/keyboard/themes');
  }
  }finally{await browser.close();}

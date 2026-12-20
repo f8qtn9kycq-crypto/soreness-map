@@ -1,6 +1,7 @@
 (function(){
 'use strict';
 function mount(root=document, options={}) {
+  const splitNeck=!!options.splitNeck;
   const $=id=>root.querySelector('#'+(options.prefix||'')+id), svg=$('map'), NS='http://www.w3.org/2000/svg';
   const map=window.FEMALE_MAP, regions=new Map(window.detailedLocations.regions.map(r=>[r.id,r]));
   const labels={
@@ -236,8 +237,24 @@ function mount(root=document, options={}) {
         const rail=rows.map(([x,y])=>[x+(left?6:-6),y]);
         const band=[...rows.slice().reverse(),...rows.map(([x,y])=>[x+(left?12:-12),y])];
         const d=band.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ')+'Z';
+        if(splitNeck){
+          const cut=266;
+          // Clip the existing shoulder polygon at the shared felt-location seam.
+          const clipped=[];
+          for(let i=0;i<points.length;i++){
+            const a=points[i],b=points[(i+1)%points.length],ai=a[1]>=cut,bi=b[1]>=cut;
+            if(ai)clipped.push(a);
+            if(ai!==bi)clipped.push([a[0]+(b[0]-a[0])*(cut-a[1])/(b[1]-a[1]),cut]);
+          }
+          const shoulder=location(side,'traps','outer',clipped);
+          const neckRows=rows.filter(p=>p[1]<cut);
+          const neckPoints=[...neckRows,...neckRows.slice().reverse().map(([,y])=>[axis+(left?-4:4),y])];
+          const neckPath=neckPoints.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ')+'Z';
+          return [{...r,...shoulder,neckRail:rail.filter(p=>p[1]>=cut),splitShoulder:true,surfaceLabel:['肩上方','upper shoulder']},
+            {view,side,id:'jNeck',zone:'outer',path:neckPath,neckRail:rail.filter(p=>p[1]<cut),neckSideSurface:true,surface:true,surfaceLabel:['頸外側','side of neck']}];
+        }
         return {...r,path:r.path+' '+d,neckBand:d,neckRail:rail};
-      });
+      }).flat();
     }
     // Authored surface cross-sections: outer edge, two lane splits, midline.
     // These are selectable felt locations, not individual anatomy.
@@ -554,6 +571,15 @@ function mount(root=document, options={}) {
       }else feedback(t('outside'));
       return;
     }
+    if(splitNeck){
+      const axis=view==='F'?320:1143,side=p.x<axis?(view==='F'?'R':'L'):(view==='F'?'L':'R');
+      const neck=pathList.find(h=>h.r.neckSideSurface&&h.r.side===side),shoulder=pathList.find(h=>h.r.splitShoulder&&h.r.side===side);
+      const m=svg.getScreenCTM(),pad=m?1.5/Math.hypot(m.a,m.b):0;
+      if(neck&&shoulder&&Math.abs(p.y-266)<=pad&&neck.shape.isPointInFill(pointAt(p.x,264))&&shoulder.shape.isPointInFill(pointAt(p.x,268))){
+        candidates.replaceChildren(...[shoulder,neck].map(h=>node('button',name(h.r),()=>selectHit(h,null,true))),node('button',lang==='zh'?'取消':'Cancel',()=>{candidates.hidden=true;feedback();$('map-zoom').focus();}));candidates.hidden=false;feedback(t('pick'));return;
+      }
+      if(neck&&neck.shape.isPointInFill(p)){selectHit(neck,p);return;}
+    }
     const outerNeck=pathList.find(hit=>hit.neckShape&&p.y<270&&hit.neckShape.isPointInFill(p));
     if(outerNeck){selectHit(outerNeck,p);return;}
     let hits=pathList.filter(({shape})=>shape.isPointInFill(p));
@@ -845,6 +871,7 @@ function mount(root=document, options={}) {
     gesture=null;sync();
     if(b.dataset.mode)(mode==='draw'?$('back-to-tap'):$('views').querySelector('[aria-pressed="true"]')).focus();
   });
+  $('candidates').addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();$('candidates').hidden=true;feedback();$('map-zoom').focus();}});
   $('map-zoom').addEventListener('click',()=>{
     gesture=null;$('candidates').hidden=true;feedback();
     if(zoom){zoom=null;zoomOpen=false;say(zoomNames[lang].close);}

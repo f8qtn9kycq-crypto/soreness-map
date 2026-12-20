@@ -118,7 +118,10 @@ function projectionNote(strokes){return strokes.some(s=>!['F','B'].includes(s.vi
 function renderList(){const pending=S.draft.strokes.filter(s=>s.severity===null).length;$('stroke-list').innerHTML=(pending?`<p class="hint">${pending} ${t('pending')}</p>`:'')+S.draft.strokes.map((s,i)=>`<div class="stroke-row"><button type="button" data-action="select" data-value="${s.id}">${i+1}. ${esc(strokeLabel(s))} · ${s.severity===null?t('unrated'):s.severity+'/10'}</button>${nearbyMarkup(s)}</div>`).join('');$('clear').disabled=!S.draft.strokes.length;$('date').value=S.draft.date;$('workout').value=S.draft.workout;}
 function renderEditor(){const s=current();$('editor').hidden=!s;document.body.classList.toggle('editing',!!s&&S.tab==='record');if(!s||S.tab!=='record'){$('editor').hidden=true;return;}$('editor-title').textContent=`${S.draft.strokes.indexOf(s)+1}. ${strokeLabel(s)} · ${s.severity===null?t('unrated'):s.severity+'/10'}`;$('severity-label').textContent=t('severityLabel');$('severity-value').textContent=s.severity===null?t('unrated'):s.severity+'/10';$('severity').value=s.severity??0;$('severity').setAttribute('aria-valuetext',s.severity===null?t('unrated'):s.severity+'/10');$('less').setAttribute('aria-label',t('less'));$('more').setAttribute('aria-label',t('more'));$('less').disabled=s.severity===0;$('more').disabled=s.severity===10;$('zero-label').textContent=t('zero');$('ten-label').textContent=t('ten');$('part').innerHTML=partOptions(s.part);$('note').value=s.note;}
 function renderRecord(){renderCanvas();renderControls();renderList();renderEditor();renderArea();}
-function renderArea(){
+function renderTheme(){const b=$('theme-toggle');b.textContent=S.lang==='zh'?'深色模式':'Dark mode';b.setAttribute('aria-pressed',String(window.SORENESS_THEME?.current()==='dark'));}
+document.addEventListener('themechange',renderTheme);
+$('theme-toggle').addEventListener('click',()=>window.SORENESS_THEME.apply(window.SORENESS_THEME.current()==='dark'?'light':'dark',true));
+function renderArea(){renderTheme();$('return-to-area').hidden=recordMethod==='area';$('return-to-area').textContent=S.lang==='zh'?'回到點選':'Back to tapping';
  $('area-record').hidden=recordMethod!=='area';$('freehand-record').hidden=recordMethod!=='draw';$('area-undo').hidden=recordMethod!=='area';
  $('area-undo').querySelector('button').disabled=!S.undo.length;
  $('area-undo').querySelector('button').textContent=t('undo');
@@ -255,7 +258,7 @@ document.addEventListener('click',event=>{
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;const mark=e.target.closest('[data-summary-stroke]');if(mark&&(e.key==='Enter'||e.key===' ')){e.preventDefault();S.tab='record';render();selectStroke(mark.dataset.summaryStroke);$('severity').focus({preventScroll:true});return;}if(e.key==='Escape'){if(S.mode==='focus'){S.mode='draw';renderControls();$('mode-label').textContent=t('draw');}else closeEditor();}});
 if(!window.AREA_TAP)recordMethod='draw';
 if(window.AREA_TAP&&hasArt)areaMap=window.AREA_TAP.mount($('area-record'),{
- prefix:'tap-',outlineAreaMarks:true,art:view=>A.get(view,recordPose()),
+ prefix:'tap-',splitNeck:true,outlineAreaMarks:true,art:view=>A.get(view,recordPose()),
  paint(view){const a=A.get(view,recordPose());return strokesMarkup(displayStrokes(S.draft.strokes.filter(s=>!s.area)),view,a,'tap-body-clip');},
  canAdd(){if(S.draft.strokes.length<200)return true;announce(S.lang==='zh'?'本次已達200筆上限。':'Maximum 200 strokes per entry.');return false;},
  onView(view){S.view=view;S.camera=null;},
