@@ -106,6 +106,7 @@ function renderArea(){
  $('area-undo').querySelector('button').disabled=!S.undo.length;
  $('area-undo').querySelector('button').textContent=t('undo');
  for(const b of $('record-method').querySelectorAll('button')){b.textContent=b.dataset.recordMethod==='area'?(S.lang==='zh'?'點選部位':'Tap an area'):(S.lang==='zh'?'手繪':'Draw');b.classList.toggle('on',b.dataset.recordMethod===recordMethod);b.setAttribute('aria-pressed',String(b.dataset.recordMethod===recordMethod));}
+ $('area-draft-hint').textContent=S.lang==='zh'?'點選會保留在此瀏覽器的草稿；評分後按儲存才會加入紀錄。':'Selections stay in this browser’s draft. Rate them and press Save to add them to History.';
  if(!areaMap)return;
  areaMap.update({lang:S.lang,view:S.view,selections:S.draft.strokes.filter(s=>s.area).map(s=>({...s,region:areaMap.region(s.area),mark:s.area.key.includes(':head:')?null:dPath(s,A.get(s.view))})),strokes:S.draft.strokes,color});
 }
@@ -233,7 +234,7 @@ if(window.AREA_TAP&&hasArt)areaMap=window.AREA_TAP.mount($('area-record'),{
    const same=S.draft.strokes.filter(s=>s.area?.key===[region.view,region.side,region.id,region.zone||'whole',...(region.lane?[region.lane]:[])].join(':'));
    if(!adding&&same.length>1){selectStroke(same.at(-1).id);return;}
    checkpoint();ratingSnapshot=false;
-   if(adding){const mark=areaMap.serialize(region),s={id:uid(),view:region.view,artVersion:A.version,...poseTag(),...mark,severity:7,part:null,note:''};const inferred=inferLocation(s);if(inferred.location)s.location=inferred.location;S.draft.strokes.push(s);}
+   if(adding){const mark=areaMap.serialize(region),s={id:uid(),view:region.view,artVersion:A.version,...poseTag(),...mark,severity:null,part:null,note:''};const inferred=inferLocation(s);if(inferred.location)s.location=inferred.location;S.draft.strokes.push(s);}
    else S.draft.strokes=S.draft.strokes.filter(s=>s.id!==region.strokeId);
    S.selected=null;persist();renderList();renderEditor();renderArea();
  }
