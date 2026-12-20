@@ -93,7 +93,7 @@ function mount(root=document, options={}) {
     selectionLayer.replaceChildren(...(recordedSelections||[...selected.values()]).filter(r=>r.view===view&&r.mark).map(r=>{
       const mark=make('path',{class:'selected-mark',d:r.mark,'data-mark':selectionKey(r)});
       if(!options.outlineAreaMarks)return mark;
-      const width=r.width? r.width*window.FREEHAND_ART.get(view).box[2] : 8;
+      const width=r.width? r.width*(options.art?.(view)||window.FREEHAND_ART.get(view)).box[2] : 8;
       mark.setAttribute('stroke-width',width);
       const pair=make('g',{class:'tap-mark-pair'});
       pair.append(make('path',{class:'selected-mark-edge',d:r.mark,'aria-hidden':'true'}),mark);
@@ -154,7 +154,7 @@ function mount(root=document, options={}) {
         const [cx,cy,width,height]=centerZoomFrames[view][zoom.part];
         box=[cx-width/2,cy-height/2,width,height];
       }else {
-        const [center,cy,width,height]=zoomFrames[view][zoom.part];
+        const [center,cy,width,height]=a.pose==='reference-feet-v2'&&zoom.part==='feet'?(view==='F'?[268,1390,184,170]:[1090,1428,218,204]):zoomFrames[view][zoom.part];
         const left=view==='F'?'R':'L', middle=view==='F'?320:1143;
         const cx=zoom.side===left?center:2*middle-center;
         box=[cx-width/2,cy-height/2,width,height];
@@ -332,7 +332,8 @@ function mount(root=document, options={}) {
       const center=location('C','sternum',null,[[304,342],[336,342],[336,440],[304,440]]);
       surface.push({...center,midlineSurface:true,surfaceLabel:['胸口正中（胸骨）','chest center (sternum)']});
     }
-    for(const side of ['R','L'])surface.push({...location(side,'jFoot',null,[[horizontalCenter-150,1354],[horizontalCenter,1354],[horizontalCenter,1450],[horizontalCenter-150,1450]]),footSurface:true});
+    const footEnd=art.pose==='reference-feet-v2'?(view==='F'?1470:1526):1450;
+    for(const side of ['R','L'])surface.push({...location(side,'jFoot',null,[[horizontalCenter-150,1354],[horizontalCenter,1354],[horizontalCenter,footEnd],[horizontalCenter-150,footEnd]]),footSurface:true});
     replaced.add('jFoot');
     const regionShapes=map.locations.filter(r=>r.view===view&&!replaced.has(r.id));
     for(const r of [...regionShapes,...surface]){
@@ -391,7 +392,7 @@ function mount(root=document, options={}) {
       return rail?{...r,mark:path(rail.samples)}:null;
     }
     if(r.footSurface){
-      const y=1402;let lo=box.x,hi=box.x+box.width;while(lo<hi&&!inside(lo,y))lo++;while(hi>lo&&!inside(hi,y))hi--;
+      const y=view==='B'&&r.side==='L'&&options.art?.(view).pose==='reference-feet-v2'?1464:1402;let lo=box.x,hi=box.x+box.width;while(lo<hi&&!inside(lo,y))lo++;while(hi>lo&&!inside(hi,y))hi--;
       const samples=Array.from({length:21},(_,i)=>{const u=(i-10)/10;return [(lo+hi)/2+u*(hi-lo)*.32,y+u*u*6];});
       if(samples.every(p=>inside(...p)))return {...r,mark:path(samples)};
     }
@@ -896,7 +897,7 @@ function mount(root=document, options={}) {
       sync();
     },
     serialize(r){
-      const a=window.FREEHAND_ART.get(r.view),path=make('path',{d:r.mark||'M'+(r.labelPoint||[a.box[0]+a.box[2]/2,140]).join(' ')});
+      const a=options.art?.(r.view)||window.FREEHAND_ART.get(r.view),path=make('path',{d:r.mark||'M'+(r.labelPoint||[a.box[0]+a.box[2]/2,140]).join(' ')});
       const len=path.getTotalLength(),count=Math.max(1,Math.ceil(len/2));
       const points=Array.from({length:count+1},(_,i)=>{const p=path.getPointAtLength(len*i/count);return [(p.x-a.box[0])/a.box[2],(p.y-a.box[1])/a.box[3]];});
       return {area:{key:selectionKey(r),label:[name(r,'zh'),name(r,'en')]},points,width:8/a.box[2]};
