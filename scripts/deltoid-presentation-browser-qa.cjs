@@ -4,7 +4,9 @@ const crypto=require('node:crypto');
 const fs=require('node:fs');
 const path=require('node:path');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
-const target=process.env.APP_URL||'http://127.0.0.1:8770/';
+const target=new URL(process.env.APP_URL||'http://127.0.0.1:8770/');
+// Writer CI also runs freehand checks using ?record=draw. This probe needs tap mode.
+target.searchParams.delete('record');
 const originals={
  F:'4a1e504a11f7ba356ebbd3affb1a869e9c7fc7d1b4c663a8323e5bb61ae54fe1',
  B:'3c7d49e843a466ab281df6da175b4598330c82ef9da716346fafe651bcdf79c1'
@@ -16,7 +18,8 @@ async function run(page,view,f,theme,baseline,artifact){
    await page.route('**/'+file,r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(baseline,file))}));
   }
  }
- await page.goto(target);
+ await page.goto(target.href);
+ assert(await page.locator('#area-record').isVisible(),'Tap recording controls must be visible');
  await page.evaluate(theme=>SORENESS_THEME.apply(theme),theme);
  await page.locator('#area-record [data-view='+view+']').click();
  await page.locator('#tap-map-zoom').click();
