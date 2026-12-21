@@ -82,6 +82,7 @@ jobs:
           trap 'kill "$server_pid"' EXIT
           node -e 'async function ready(){for(let n=0;n<30;n++){try{const r=await fetch("http://127.0.0.1:8771/");if(r.ok)return;}catch{}await new Promise(r=>setTimeout(r,100));}process.exit(1)}ready()'
           node scripts/area-record-browser-qa.cjs
+          node scripts/summary-palette-browser-qa.cjs
           node scripts/area-record-compatibility-qa.cjs
           node scripts/freehand-browser-qa.cjs
           node scripts/freehand-gesture-qa.cjs

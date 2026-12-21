@@ -18,9 +18,12 @@
 #area-record .views,#tap-zoom-options{justify-content:center;margin:6px 0}
 #area-record button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accentText)}
 #tap-map{display:block;width:100%;height:clamp(280px,59dvh,600px);background:var(--card);border:1px solid var(--line);border-radius:12px;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
-#tap-map{--tap-skin:#fcebdc;--tap-contour:#72594c;--tap-mark:#c46d73}
-:root[data-theme=dark] #tap-map{--tap-skin:#a17360;--tap-contour:#dfb299;--tap-mark:#ffdcd0}
-#tap-map>path:first-of-type{fill:var(--tap-skin);stroke:var(--tap-contour)}
+/* Share silhouette colors between area recording and summary; mark colors have separate meanings. */
+:is(#tap-map,.summary-map){--body-skin:#fcebdc;--body-contour:#72594c}
+:root[data-theme=dark] :is(#tap-map,.summary-map){--body-skin:#a17360;--body-contour:#dfb299}
+#tap-map>path:first-of-type,.summary-map>.outline{fill:var(--body-skin);stroke:var(--body-contour)}
+#tap-map{--tap-mark:#c46d73}
+:root[data-theme=dark] #tap-map{--tap-mark:#ffdcd0}
 #tap-map .selection{fill:transparent;stroke:none;pointer-events:none}
 #tap-map .on-body{pointer-events:none}
 #tap-map .selected-mark,#tap-map .recorded-freehand{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
