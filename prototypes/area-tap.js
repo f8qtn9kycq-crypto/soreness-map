@@ -187,9 +187,9 @@ function mount(root=document, options={}) {
     svg.setAttribute('aria-label',t(view)+' '+t('map'));
     svg.dataset.mode=mode;svg.replaceChildren();pathList=[];
     const defs=make('defs'), bodyClip=make('clipPath',{id:(options.prefix||'')+'body-clip'});
-    bodyClip.append(make('path',{d:art.outline}));defs.append(bodyClip);svg.append(defs);
-    outline=make('path',{d:art.outline,fill:'#fcebdc',stroke:'#72594c','stroke-width':3});
-    svg.append(outline);
+    outline=make('path',{d:art.outline});
+    bodyClip.append(outline);defs.append(bodyClip);svg.append(defs);
+    svg.append(make('path',{d:art.displayOutline||art.outline,fill:'#fcebdc',stroke:'#72594c','stroke-width':3}));
     const areas=make('g',{'clip-path':'url(#'+(options.prefix||'')+'body-clip)',class:'on-body'});svg.append(areas);
     // Surface-location shapes are broad landmarks, not individual muscle paths.
     // Coordinates are authored in the unchanged front/back artwork. Mirroring
