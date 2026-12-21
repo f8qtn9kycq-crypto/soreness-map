@@ -25,7 +25,7 @@ async function run(page,view,f,theme,baseline,artifact){
  await page.locator('#tap-map-zoom').click();
  await page.locator('#area-record [data-zoom-slice=neck]').click();
  const map=page.locator('#tap-map');
- const render=await map.evaluate((svg,[view,f])=>{
+ const render=await map.evaluate((svg,[view,f,baseline])=>{
   const original=FREEHAND_ART.get(view,'reference-feet-v2').outline;
   const clip=svg.querySelector('clipPath path');
   const shown=svg.querySelector(':scope>path');
@@ -37,11 +37,36 @@ async function run(page,view,f,theme,baseline,artifact){
    const capShift=Array.from({length:27},(_,i)=>Math.abs(edge(shown,300+i,side)-edge(clip,300+i,side)));
    return {before:turn(originalEdge),after:turn(newEdge),deviation:Math.max(...newEdge.map((x,i)=>Math.abs(x-originalEdge[i]))),capDeviation:Math.max(...capShift),capEndpoints:Math.max(capShift[0],capShift.at(-1))};
   }
-  return {original,clip:clip.getAttribute('d'),display:shown.getAttribute('d'),legacyUntouched:!FREEHAND_ART.get(view,'legacy').displayOutline&&!FREEHAND_ART.get(view).displayOutline,geom:[geometry(-1),geometry(1)]};
- },[view,f]);
+  // Measure the rendered cubics at the actual join, not a pixel sample below it.
+  function leftCapJoin(d){
+   const end=view==='F'?[188,301]:[1011,302];
+   const tokens=d.match(/[a-df-z]|[-+]?(?:\d*\.\d+|\d+)(?:e[-+]?\d+)?/gi);
+   const sizes={M:2,L:2,H:1,V:1,C:6,Q:4};
+   let command,point=[0,0],previousControl;
+   for(let i=0;i<tokens.length;){
+    if(/^[a-z]$/i.test(tokens[i]))command=tokens[i++];
+    const kind=command.toUpperCase(),relative=kind!==command,size=sizes[kind];
+    if(!size)throw new Error('Unexpected command before shoulder: '+command);
+    const a=tokens.slice(i,i+size).map(Number);i+=size;
+    const xy=(x,y)=>relative?[point[0]+x,point[1]+y]:[x,y];
+    const next=kind==='H'?[xy(a[0],0)[0],point[1]]:kind==='V'?[point[0],xy(0,a[0])[1]]:xy(...a.slice(-2));
+    if(kind==='C'&&next[0]===end[0]&&next[1]===end[1]){
+     if(!previousControl)throw new Error('Missing upper-arm cubic at shoulder cap');
+     const [px,py]=previousControl,[x,y]=point,[tx,ty]=xy(a[0],a[1]);
+     const u=[x-px,y-py],v=[tx-x,ty-y];
+     return Math.atan2(Math.abs(u[0]*v[1]-u[1]*v[0]),u[0]*v[0]+u[1]*v[1])*180/Math.PI;
+    }
+    previousControl=kind==='C'?xy(a[2],a[3]):null;
+    point=next;
+    if(kind==='M')command=relative?'l':'L';
+   }
+   throw new Error('Missing screen-left shoulder cap');
+  }
+  return {joinAngle:baseline?null:leftCapJoin(shown.getAttribute('d')),original,clip:clip.getAttribute('d'),display:shown.getAttribute('d'),legacyUntouched:!FREEHAND_ART.get(view,'legacy').displayOutline&&!FREEHAND_ART.get(view).displayOutline,geom:[geometry(-1),geometry(1)]};
+ },[view,f,Boolean(baseline)]);
  assert.equal(crypto.createHash('sha256').update(render.original).digest('hex'),originals[view]);
  assert.equal(render.clip,render.original);assert(render.legacyUntouched);
- if(!baseline){assert.notEqual(render.display,render.original);for(const p of render.geom){assert(p.after<p.before,JSON.stringify({view,p}));assert(p.deviation<4.0,JSON.stringify({view,p}));assert(p.capDeviation>0.4&&p.capDeviation<3.0,JSON.stringify({view,p}));assert(p.capEndpoints<0.5,JSON.stringify({view,p}));}}
+ if(!baseline){assert(render.joinAngle<0.05,view+' shoulder join: '+render.joinAngle+'°');assert.notEqual(render.display,render.original);for(const p of render.geom){assert(p.after<p.before,JSON.stringify({view,p}));assert(p.deviation<4.0,JSON.stringify({view,p}));assert(p.capDeviation>0.4&&p.capDeviation<3.0,JSON.stringify({view,p}));assert(p.capEndpoints<0.5,JSON.stringify({view,p}));}}
  await map.scrollIntoViewIfNeeded();
  if(artifact)await map.screenshot({path:artifact});
  const markers=[];
