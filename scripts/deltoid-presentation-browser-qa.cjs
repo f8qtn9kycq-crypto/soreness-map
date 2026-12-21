@@ -34,13 +34,14 @@ async function run(page,view,f,theme,baseline,artifact){
    const originalEdge=Array.from({length:38},(_,i)=>edge(clip,365+i,side));
    const newEdge=Array.from({length:38},(_,i)=>edge(shown,365+i,side));
    const turn=xs=>Math.max(...xs.slice(2).map((x,i)=>Math.abs(x-2*xs[i+1]+xs[i])));
-   return {before:turn(originalEdge),after:turn(newEdge),deviation:Math.max(...newEdge.map((x,i)=>Math.abs(x-originalEdge[i])))};
+   const capShift=Array.from({length:27},(_,i)=>Math.abs(edge(shown,300+i,side)-edge(clip,300+i,side)));
+   return {before:turn(originalEdge),after:turn(newEdge),deviation:Math.max(...newEdge.map((x,i)=>Math.abs(x-originalEdge[i]))),capDeviation:Math.max(...capShift),capEndpoints:Math.max(capShift[0],capShift.at(-1))};
   }
   return {original,clip:clip.getAttribute('d'),display:shown.getAttribute('d'),legacyUntouched:!FREEHAND_ART.get(view,'legacy').displayOutline&&!FREEHAND_ART.get(view).displayOutline,geom:[geometry(-1),geometry(1)]};
  },[view,f]);
  assert.equal(crypto.createHash('sha256').update(render.original).digest('hex'),originals[view]);
  assert.equal(render.clip,render.original);assert(render.legacyUntouched);
- if(!baseline){assert.notEqual(render.display,render.original);for(const p of render.geom){assert(p.after<p.before,JSON.stringify({view,p}));assert(p.deviation<4.0,JSON.stringify({view,p}));}}
+ if(!baseline){assert.notEqual(render.display,render.original);for(const p of render.geom){assert(p.after<p.before,JSON.stringify({view,p}));assert(p.deviation<4.0,JSON.stringify({view,p}));assert(p.capDeviation>0.4&&p.capDeviation<3.0,JSON.stringify({view,p}));assert(p.capEndpoints<0.5,JSON.stringify({view,p}));}}
  await map.scrollIntoViewIfNeeded();
  if(artifact)await map.screenshot({path:artifact});
  const markers=[];
