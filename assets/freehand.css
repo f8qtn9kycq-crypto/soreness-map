@@ -18,16 +18,16 @@
 #area-record .views,#tap-zoom-options{justify-content:center;margin:6px 0}
 #area-record button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accentText)}
 #tap-map{display:block;width:100%;height:clamp(280px,59dvh,600px);background:var(--card);border:1px solid var(--line);border-radius:12px;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
-/* Share silhouette colors between area recording and summary; mark colors have separate meanings. */
-:is(#tap-map,.summary-map){--body-skin:#fcebdc;--body-contour:#72594c}
-:root[data-theme=dark] :is(#tap-map,.summary-map){--body-skin:#a17360;--body-contour:#dfb299}
-#tap-map>path:first-of-type,.summary-map>.outline{fill:var(--body-skin);stroke:var(--body-contour)}
-#tap-map{--tap-mark:#c46d73}
-:root[data-theme=dark] #tap-map{--tap-mark:#ffdcd0}
+/* Red location/drawing cues are not the saved severity scale. */
+:is(#tap-map,.summary-map,#drawing){--body-skin:#fcebe4;--body-contour:#72594c;--location-mark:#d86262}
+:root[data-theme=dark] :is(#tap-map,.summary-map,#drawing){--body-skin:#9e7469;--body-contour:#dfb299;--location-mark:#ffdcd9}
+#tap-map>path:first-of-type,.summary-map>.outline,#drawing>.outline{fill:var(--body-skin)}
+#tap-map>path:first-of-type,.summary-map>.outline{stroke:var(--body-contour)}
+#drawing #preview{stroke:var(--location-mark);opacity:1}
 #tap-map .selection{fill:transparent;stroke:none;pointer-events:none}
 #tap-map .on-body{pointer-events:none}
 #tap-map .selected-mark,#tap-map .recorded-freehand{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-#tap-map .selected-mark{stroke:var(--tap-mark)}
+#tap-map .selected-mark{stroke:var(--location-mark)}
 #tap-map .selected-mark-edge{display:none}
 #tap-map .recorded-freehand{opacity:.7}
 #tap-tip,#tap-feedback,#tap-limit,#tap-head-notice{color:var(--mut);font-size:13px}
