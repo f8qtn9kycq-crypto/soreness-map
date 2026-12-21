@@ -39,3 +39,18 @@ test('v2 asset resolves only for explicit front/back tag; unknown tags and mixed
  assert.throws(()=>D.validateDraft({...draft,strokes:[{...s,pose:'future-pose'}]}));
  assert.throws(()=>D.validateDraft({...draft,strokes:[...draft.strokes,{...s,id:'other'}]}));
 });
+test('portrait decorations preserve the v2 clip and released deltoid display outline',()=>{
+ const c=vm.createContext({window:{}}),crypto=require('node:crypto');
+ vm.runInContext(fs.readFileSync('assets/reference-pose-v2.js','utf8'),c);
+ const hashes={
+  F:['4a1e504a11f7ba356ebbd3affb1a869e9c7fc7d1b4c663a8323e5bb61ae54fe1','f9d2c5b16f9eb577429b8442bc40842729fe789c0028da483e1d68daba64256a'],
+  B:['3c7d49e843a466ab281df6da175b4598330c82ef9da716346fafe651bcdf79c1','3e10638b312ec447ed9bb5a1e2c61af705256b979d719862e0de990f26a7a71d']
+ };
+ for(const [view,[outline,display]] of Object.entries(hashes)){
+  const art=c.window.REFERENCE_POSE_V2[view],hash=s=>crypto.createHash('sha256').update(s).digest('hex');
+  assert.equal(hash(art.outline),outline);
+  assert.equal(hash(art.displayOutline),display);
+ }
+ assert.match(c.window.REFERENCE_POSE_V2.F.decoration,/<ellipse cx="288" cy="142"/);
+ assert.doesNotMatch(c.window.REFERENCE_POSE_V2.B.decoration,/<(?:ellipse|circle)\b/);
+});
