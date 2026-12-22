@@ -93,3 +93,5 @@ APP_URL=http://127.0.0.1:8783/ node scripts/area-record-visual-qa.cjs
 ### #38 / #39: reference palette in both themes
 
 The selected visual target is skin #FCEBE4 and coral #F58281. The reference coral measures 2.16:1 against that skin and cannot satisfy the existing 3:1 location-cue gate. Use the existing contrast-adjusted #D86262 (3.10:1 against skin, 4.13:1 against the dark card) for the single solid round-ended location cue and the active drawing preview in both modes. Skin and outline colors are likewise shared; page backgrounds retain their theme. The reference coral remains the design target, not the operational stroke. Stored severity colors, selection IDs, hit/clip geometry, and persisted records remain unchanged.
+
+The front screen-right deltoid cue's round cap may touch the silhouette clipping edge. Its tap-recording display stroke is inset by 0.6 of its rendered stroke width, without changing its path data, hit region, clip, summary projection, or storage.

@@ -29,6 +29,9 @@
 #tap-map .selected-mark,#tap-map .recorded-freehand{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #tap-map .selected-mark{stroke:var(--location-mark)}
 #tap-map .selected-mark-edge{display:none}
+/* The front screen-right deltoid cue ends at the silhouette edge. Inset only
+   its visible stroke by just over its cap radius; hit paths and stored marks stay unchanged. */
+#tap-map .selected-mark[data-mark="F:L:deltoid:whole"]{transform:translateX(calc(var(--mark-width,8px) * -.6))}
 #tap-map .recorded-freehand{opacity:.7}
 #tap-tip,#tap-feedback,#tap-limit,#tap-head-notice{color:var(--mut);font-size:13px}
 #area-record .tools{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
@@ -43,6 +46,7 @@ body:has(#tap-candidates.cue-docked:not([hidden])) #tap-head-notice.cue-docked{v
 /* Screen-scaled display width on small/touch layouts; stored geometry is unchanged. */
 @media(max-width:600px),(pointer:coarse){
  #tap-map .selected-mark{stroke-width:var(--mobile-mark-width,18px);vector-effect:none}
+ #tap-map .selected-mark[data-mark="F:L:deltoid:whole"]{transform:translateX(calc(var(--mobile-mark-width,18px) * -.6))}
  .summary-map .area-paint,#drawing .area-paint{stroke-width:4.5px;vector-effect:non-scaling-stroke}
  #tap-map>path:first-of-type{stroke-width:var(--mobile-outline-width,5px);vector-effect:none}
 }
