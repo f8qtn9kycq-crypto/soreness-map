@@ -89,3 +89,9 @@ APP_URL=http://127.0.0.1:8783/ node scripts/area-record-visual-qa.cjs
 使用者在本機中途回報：正背正中頸可直接選、每肩可產生連續曲線、頭部只列文字、髮型有插畫感；屬未提交 WIP 的回饋，不當成最終 commit 真機驗收。
 
 真人 walkthrough 建議：iPhone 13 Safari、Pixel 10／10a Chrome 分別點四側肩頸、髮際／下頜下方與正中／旁側頸、側肋與膝踝、胸腹髖腿分欄，滑動捲頁與雙指縮放；改分、切面、轉向、儲存重開及備份還原。回報 commit、OS／瀏覽器版本、步驟、預期／實際與畫面。未取得這些結果前不得稱真機通過；臨床定位與專家簽核亦未驗證。
+
+### #38 / #39: reference palette in both themes
+
+The selected visual target is skin #FCEBE4 and coral #F58281. The reference coral measures 2.16:1 against that skin and cannot satisfy the existing 3:1 location-cue gate. Use the existing contrast-adjusted #D86262 (3.10:1 against skin, 4.13:1 against the dark card) for the single solid round-ended location cue and the active drawing preview in both modes. Skin and outline colors are likewise shared; page backgrounds retain their theme. The reference coral remains the design target, not the operational stroke. Stored severity colors, selection IDs, hit/clip geometry, and persisted records remain unchanged.
+
+The front screen-right deltoid cue's round cap may touch the silhouette clipping edge. Its tap-recording display stroke is inset by 0.6 of its rendered stroke width, without changing its path data, hit region, clip, summary projection, or storage.

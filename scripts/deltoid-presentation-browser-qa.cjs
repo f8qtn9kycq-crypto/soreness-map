@@ -76,6 +76,23 @@ async function run(page,view,f,theme,baseline,artifact){
   const mark=map.locator('.selected-mark').last();
   assert.equal(await mark.getAttribute('data-mark'),f.ids[i]);
   markers.push(await mark.getAttribute('d'));
+  if(!baseline&&f.ids[i]==='F:L:deltoid:whole'){
+   // The rendered cap must remain inside the original clip, allowing only the
+   // antialiasing edge. The source path and persisted hit geometry stay intact.
+   const capCoverage=await mark.evaluate(e=>{
+    const svg=e.ownerSVGElement,clip=svg.querySelector('#tap-body-clip path');
+    const matrix=e.getScreenCTM(),inverse=svg.getScreenCTM().inverse();
+    const radius=parseFloat(getComputedStyle(e).strokeWidth)*Math.hypot(matrix.a,matrix.b)/2;
+    return [0,e.getTotalLength()].map(length=>{
+     const q=e.getPointAtLength(length).matrixTransform(matrix);
+     return Array.from({length:16},(_,i)=>{
+      const angle=i*Math.PI/8;
+      return clip.isPointInFill(new DOMPoint(q.x+radius*.9*Math.cos(angle),q.y+radius*.9*Math.sin(angle)).matrixTransform(inverse));
+     }).filter(Boolean).length;
+    });
+   });
+   assert.deepEqual(capCoverage,[16,16],'round front left deltoid cue caps remain fully inside the clip');
+  }
  }
  await page.locator('#tap-map-zoom').press('Escape');
  await page.locator('[data-tab=history]').click();
