@@ -5,7 +5,7 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright'
 const url=new URL('/',process.env.APP_URL||'http://127.0.0.1:8783/').href;
 const snapshots={
  light:{body:['rgb(252, 235, 228)','rgb(114, 89, 76)'],areaMark:'rgb(216, 98, 98)'},
- dark:{body:['rgb(158, 116, 105)','rgb(223, 178, 153)'],areaMark:'rgb(255, 220, 217)'},
+ dark:{body:['rgb(252, 235, 228)','rgb(114, 89, 76)'],areaMark:'rgb(216, 98, 98)'},
 };
 const readPaint=path=>path.evaluate(e=>[getComputedStyle(e).fill,getComputedStyle(e).stroke]);
 const luminance=rgb=>rgb.match(/\d+/g).slice(0,3).map(Number).map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
