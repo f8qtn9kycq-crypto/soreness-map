@@ -3,7 +3,11 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const storageIdle=require('./qa-storage-idle.cjs');
-const base=process.env.APP_URL||'http://127.0.0.1:8794/';
+// The writer CI shares a draw-entry URL with the freehand tests. This
+// suite exercises the default area-entry, matching area-record-browser-qa.
+const target=new URL(process.env.APP_URL||'http://127.0.0.1:8794/');
+target.search='';
+const base=target.href;
 const widthHeights=[[320,640],[375,780],[390,844]];
 const zones=[['outer',228],['center',258],['inner',286]];
 const optionalBaseline=process.env.CHEST_BASELINE_JS;
@@ -20,13 +24,16 @@ async function checkMark(p,key){
   const map=el.ownerSVGElement,z=map.querySelector('[data-zone="'+el.dataset.mark+'"]'),outline=map.querySelector(':scope > path');
   const L=el.getTotalLength(),start=el.getPointAtLength(0),end=el.getPointAtLength(L),scale=Math.hypot(el.getScreenCTM().a,el.getScreenCTM().b);
   const style=getComputedStyle(el),width=parseFloat(style.strokeWidth)*scale;
-  return {angle:Math.atan2(Math.abs(end.y-start.y),Math.abs(end.x-start.x))*180/Math.PI,length:L*scale,width,stroke:style.stroke,cap:style.strokeLinecap,
+  return {angle:Math.atan2(Math.abs(end.y-start.y),Math.abs(end.x-start.x))*180/Math.PI,dx:end.x-start.x,dy:end.y-start.y,length:L*scale,width,stroke:style.stroke,cap:style.strokeLinecap,
    contained:Array.from({length:201},(_,i)=>el.getPointAtLength(i*L/200)).every(pt=>z.isPointInFill(pt)&&outline.isPointInFill(pt))};
  });
  assert.equal(geometry.stroke,'rgb(216, 98, 98)');assert.equal(geometry.cap,'round');assert(geometry.contained);
  // The line centerline remains longer than the rendered stroke thickness at the minimum width, so it does not become a circular dot.
  assert(geometry.length>geometry.width,JSON.stringify({key,geometry}));
  assert(key.endsWith(':outer')?geometry.angle>=65&&geometry.angle<=75:geometry.angle>=30&&geometry.angle<=42,JSON.stringify({key,geometry}));
+ // Cues are mirrored in the front view: the stored centerline runs
+ // outward/downward on both sides. This asserts geometry, not pain direction.
+ assert(geometry.dy>0&&(key.startsWith('F:R:')?geometry.dx<0:geometry.dx>0),JSON.stringify({key,geometry}));
  return geometry;
 }
 async function countRedComponents(p,png){
