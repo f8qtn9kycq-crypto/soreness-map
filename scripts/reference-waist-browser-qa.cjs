@@ -23,8 +23,16 @@ for(const e of [chromium,webkit]){const b=await e.launch();try{
    const draft=(await load(p)).draft;
    assert.equal(draft.strokes.at(-1)?.area?.key,key,JSON.stringify({engine:e.name(),width,theme,lang,view,draft:draft.strokes.map(s=>s.area?.key)}));
    assert.equal(draft.strokes.at(-1).pose,'reference-feet-v2');
-   const shape=await svg.evaluate((s,v)=>{let a=FREEHAND_ART.get(v,'reference-feet-v2');return [s.querySelector(':scope>path').getAttribute('d')===a.renderOutline,s.querySelector('#tap-body-clip path').getAttribute('d')===a.outline,s.querySelector('#tap-display-clip path').getAttribute('d')===a.renderClip];},view);
-   assert.deepEqual(shape,[true,true,true]);
+   const shape=await svg.evaluate((s,v)=>{
+    const a=FREEHAND_ART.get(v,'reference-feet-v2'),canonical=s.querySelector('#tap-body-clip path'),display=s.querySelector('#tap-display-clip path'),mark=s.querySelector('.selected-mark'),layer=mark?.closest('g[clip-path]'),style=layer?getComputedStyle(layer).clipPath:null;
+    const match=style?.match(/^url\((?:"([^"]+)"|'([^']+)'|([^)]*))\)$/),actual=match?new URL((match[1]||match[2]||match[3]).trim(),document.baseURI):null,doc=new URL(document.URL);
+    return {outline:s.querySelector(':scope>path').getAttribute('d')===a.renderOutline,canonical:canonical.getAttribute('d')===a.outline,display:display.getAttribute('d')===a.renderClip,
+      distinct:display.getAttribute('d')!==canonical.getAttribute('d'),attr:layer?.getAttribute('clip-path'),style,
+      sameDocument:Boolean(actual&&actual.origin===doc.origin&&actual.pathname===doc.pathname&&actual.search===doc.search&&actual.hash==='#tap-display-clip'),
+      samplesInside:Boolean(mark)&&[.25,.45,.65].every(f=>display.isPointInFill(mark.getPointAtLength(mark.getTotalLength()*f)))};
+   },view);
+   assert(shape.outline&&shape.canonical&&shape.display&&shape.distinct&&shape.sameDocument&&shape.samplesInside,JSON.stringify(shape));
+   assert.equal(shape.attr,'url(#tap-display-clip)',JSON.stringify(shape));
   }
   const before=await raw(p);await p.reload();assert.equal(await raw(p),before,'reload does not migrate or mutate raw data');
   await p.locator('[data-tab=history]').click();assert.equal(await p.locator('#summary-current .summary-observation').count(),2);

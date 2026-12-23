@@ -25,7 +25,8 @@ const near=(a,b)=>b.every((v,i)=>Math.abs(v-a[i])<=8);
      const xy=await g.evaluate((svg,xy)=>{const q=new DOMPoint(...xy).matrixTransform(svg.getScreenCTM());return[q.x,q.y]},[x,y]);
      await page.touchscreen.tap(...xy);
      await storageIdle(page);const original=await page.evaluate(key=>localStorage.getItem(key),draftKey);
-     assert.equal(JSON.parse(JSON.parse(original).active[1]).draft.strokes.length,1);
+     const draft=JSON.parse(JSON.parse(original).active[1]).draft;
+     assert.equal(draft.strokes.length,1);assert.equal(draft.strokes[0].pose,'reference-feet-v1','reader pixel fixture must retain the v1 pose');
      for(const severity of [0,5,7,10]){
       const raw=await page.evaluate(({key,original,severity})=>{
        const envelope=JSON.parse(original),draft=JSON.parse(envelope.active[1]);draft.draft.strokes[0].severity=severity;
@@ -39,7 +40,7 @@ const near=(a,b)=>b.every((v,i)=>Math.abs(v-a[i])<=8);
        for(const enlarged of [false,true]){
         if(enlarged){await page.locator('#tap-map-zoom').click();await page.locator('[data-zoom-slice="'+zoom+'"]').click();}
         await g.scrollIntoViewIfNeeded();
-        const info=await g.locator('.selected-mark').evaluate(mark=>{
+        const info=await g.locator('.selected-mark').evaluate((mark,{view,pose})=>{
          const svg=mark.ownerSVGElement,m=mark.getScreenCTM(),length=mark.getTotalLength();
          const edge=mark.parentElement.querySelector('.selected-mark-edge');
          const skin=getComputedStyle(svg.querySelector(':scope>path')).fill;
@@ -49,9 +50,22 @@ const near=(a,b)=>b.every((v,i)=>Math.abs(v-a[i])<=8);
           const q=mark.getPointAtLength(length*f).matrixTransform(m),dx=b.x-a.x,dy=b.y-a.y,k=Math.hypot(dx,dy);
           return{x:q.x,y:q.y,nx:-dy/k,ny:dx/k};
          });
-         return{samples,skin,line,edgeVisible:Boolean(edge)&&getComputedStyle(edge).display!=='none',clipped:mark.closest('g[clip-path]')?.getAttribute('clip-path')==='url(#tap-body-clip)'};
-        });
-        assert(info.clipped);
+         // Hit testing remains canonical; paint uses the pose-specific display
+         // clip. In v1 they are byte-identical paths, not necessarily one ID.
+         const layer=mark.closest('g[clip-path]'),expectedId='tap-display-clip',art=FREEHAND_ART.get(view,pose);
+         const actualAttr=layer?.getAttribute('clip-path'),actualCSS=layer?getComputedStyle(layer).clipPath:null;
+         const match=actualCSS?.match(/^url\((?:"([^"]+)"|'([^']+)'|([^)]*))\)$/);
+         const actualURL=match?new URL((match[1]||match[2]||match[3]).trim(),document.baseURI):null,docURL=new URL(document.URL);
+         const display=svg.querySelector('#'+expectedId),canonical=svg.querySelector('#tap-body-clip');
+         const displayPath=display?.querySelector(':scope > path'),canonicalPath=canonical?.querySelector(':scope > path');
+         return{samples,skin,line,edgeVisible:Boolean(edge)&&getComputedStyle(edge).display!=='none',clip:{actualAttr,actualCSS,
+          sameDocument:Boolean(actualURL&&actualURL.origin===docURL.origin&&actualURL.pathname===docURL.pathname&&actualURL.search===docURL.search&&actualURL.hash==='#'+expectedId),
+          displayBoundary:svg.querySelectorAll('#'+expectedId).length===1&&display?.localName==='clipPath'&&display.children.length===1&&(!display.hasAttribute('clipPathUnits')||display.getAttribute('clipPathUnits')==='userSpaceOnUse')&&displayPath?.getAttribute('d')===(art.renderClip||art.outline),
+          canonicalBoundary:svg.querySelectorAll('#tap-body-clip').length===1&&canonical?.localName==='clipPath'&&canonical.children.length===1&&canonicalPath?.getAttribute('d')===art.outline,
+          samplesInside:Boolean(displayPath)&&[.25,.45,.65].every(f=>displayPath.isPointInFill(mark.getPointAtLength(length*f)))}};
+        },{view,pose:draft.strokes[0].pose});
+        assert.equal(info.clip.actualAttr,'url(#tap-display-clip)',JSON.stringify(info.clip));
+        assert(info.clip.sameDocument&&info.clip.displayBoundary&&info.clip.canonicalBoundary&&info.clip.samplesInside,JSON.stringify(info.clip));
         assert.deepEqual(rgb(info.skin),[252,235,228]);
         assert.deepEqual(rgb(info.line),[216,98,98]);
         assert.equal(info.edgeVisible,false);
