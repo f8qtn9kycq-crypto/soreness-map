@@ -20,7 +20,7 @@ const store=D.createLockedVersionedStore(storage,navigator.locks,{allowV2Write:u
 const writes=usePoseWriter?D.createPoseWriteSession(store,loaded.writeSnapshot):store;
 let lang='zh';try{lang=JSON.parse(storage.getItem('bodymap.lang'))==='en'?'en':'zh';}catch{}
 function taggedReaderSide(draft){return draft?.strokes.find(s=>s.pose==='reference-feet-v2'&&['F','B'].includes(s.view))?.view;}
-const S={lang,tab:'record',view:taggedReaderSide(loaded.draft)||'F',camera:null,mode:'draw',selected:null,draft:loaded.draft||blank(),entries:loaded.entries||[],importedLegacy:loaded.importedLegacy||[],undo:[],fresh:false,legacy:[],legacyInvalid:false,historyViews:{},range:30};
+const S={lang,tab:'record',view:taggedReaderSide(loaded.draft)||'F',camera:null,mode:'draw',selected:null,draft:loaded.draft||blank(),entries:loaded.entries||[],importedLegacy:loaded.importedLegacy||[],undo:[],fresh:false,legacy:[],legacyInvalid:false,historyViews:{},historyMapId:null,range:30};
 try{const raw=storage.getItem('bodymap.v1');S.legacy=raw===null?[]:D.parseBackup({v:1,entries:JSON.parse(raw)}).entries;}catch{S.legacyInvalid=true;}
 const strings={
 zh:{title:'痠痛記錄',record:'記錄',history:'歷史',trend:'趨勢',backup:'備份',F:'正面',B:'背面',RI:'右腿內側',RO:'右腿外側',LI:'左腿內側',LO:'左腿外側',drawHint:'在人體上塗出範圍，再點程度。點一下也能標記。',draw:'畫',pan:'移動',focus:'放大這裡',full:'全身',closer:'＋',farther:'−',undo:'復原',newStroke:'新增一筆',surfaceTitle:'腿部內側／外側',surfaceHint:'側面是腿部體表示意；各面獨立記錄，不會自動延伸到另一面。',pointTitle:'不用畫線，改用點選位置',pointHint:'調整水平／垂直位置後新增圓點；方向鍵可逐步調整。圓點須在人體內。',x:'水平位置',y:'垂直位置',addPoint:'新增圓點',entryOptions:'日期與訓練文字（選填）',date:'日期',workout:'訓練文字（選填）',save:'儲存本次紀錄',clear:'清空草稿',privacyHint:'資料只存在此瀏覽器；請定期匯出備份。',legacyLink:'舊版點選記錄／繼續舊草稿',historyTitle:'歷史紀錄',legacyTitle:'舊版紀錄',trendTitle:'部位趨勢',trendHint:'只顯示手動指定部位的有效分數；每筆獨立，不平均，不把缺值當零。舊版資料另保留在下方連結。',partLabel:'指定趨勢部位（選填）',noPart:'不指定部位',legacyTrend:'查看舊版部位趨勢',backupTitle:'備份與匯入',backupHint:'完整 JSON v2 包含舊紀錄、塗畫歷史及目前草稿。舊版程式不能還原 v2；另提供舊紀錄 v1。',exportAll:'完整 JSON v2',exportDraft:'下載草稿 JSON',exportOld:'舊紀錄 JSON v1',exportCSV:'塗畫 CSV',csvText:'CSV 包含訓練文字與備註（可能含敏感資訊）',csvHint:'CSV 每筆畫一列，只含已儲存紀錄，不能還原；預設排除自由文字。',importLabel:'匯入 JSON（上限 50 MiB）',medical:'僅供自我記錄，不提供診斷、治療或肌肉判定。側面輪廓為定位示意，非臨床驗證。',privacy:'隱私',art:'圖形來源與授權',close:'收起',strokeOptions:'備註與趨勢部位（選填）',note:'備註（選填）',remove:'移除此筆',unrated:'尚未評分',empty:'尚無紀錄',saved:'已儲存本次紀錄。',notSaved:'尚未儲存；草稿保留。可到備份下載草稿，再重試。',draftFailed:'草稿尚未寫入瀏覽器，請勿重新整理；可下載草稿備份。',needScores:'請先為所有筆畫評分，或移除未評分的筆畫。',needStroke:'請先在人體內畫出範圍。',outside:'此位置不在人體內，請調整位置。',restored:'已復原。',cleared:'已清空草稿，可復原。',removed:'已移除，可復原。',pickFocus:'點選人體上的位置以放大；Esc 可取消。',cancel:'取消放大',edit:'編輯',delete:'刪除紀錄',confirmDelete:'確定刪除？此動作無法復原。',imported:'已匯入；資料僅存於本機。',invalid:'檔案無效或資料衝突，未匯入。',blocked:'部分瀏覽器資料損壞或無法存取，已禁止覆寫。請先下載可讀資料備份；不要清除原始資料。',oldBlocked:'舊版資料無法讀取，已保留原始值。請於舊版檢查，完整備份暫停。',downloadFailed:'無法下載，請確認瀏覽器允許下載。',pending:'筆尚未評分',count:'筆',days:'天',focusMode:'選放大位置',drawingLabel:'痠痛範圍畫布，單指畫圖；也可使用下方點選位置',older:'舊資料',invalidDate:'請輸入有效日期。',readonly:'歷史圖（唯讀）'},
@@ -118,6 +118,8 @@ function world(p,a=art()){return [a.box[0]+p[0]*a.box[2],a.box[1]+p[1]*a.box[3]]
 const Waist=window.REFERENCE_WAIST;
 const waistBudget=()=>Waist?.budget();
 const mapOmitted=()=>S.lang==='zh'?'部分圖上標記因顯示上限省略；文字清單與備份仍完整。':'Some map marks are omitted due to display limits. The list and backup remain complete.';
+const historyMapLabel=open=>S.lang==='zh'?(open?'收起人體圖':'查看人體圖'):(open?'Hide body map':'View body map');
+const summaryOmitted=(view,whole)=>S.lang==='zh'?t(view)+(whole?'人體圖超出顯示上限，未能顯示；文字清單與備份仍完整。':'部分圖上標記因顯示上限省略；文字清單與備份仍完整。'):t(view)+(whole?' body map could not be displayed due to display limits. The list and backup remain complete.':' map: some marks are omitted due to display limits. The list and backup remain complete.');
 function renderOutline(a){return a.renderOutline||a.displayOutline||a.outline;}
 function renderClip(a){return a.renderClip||a.outline;}
 function displayPoint(p,a){return a.waist?Waist.forward(a.waist,...p):p;}
@@ -169,13 +171,13 @@ function bodyImages(strokes,prefix,editable=false,budget=waistBudget()){
  const shown=displayStrokes(strokes);
  return ['F','B'].map(view=>{const a=drawingArt(view,recordPose(strokes)),clip=prefix+'-'+view,holder=document.createElementNS('http://www.w3.org/2000/svg','svg');
  const svgOpen=`<svg class="summary-map" viewBox="${a.box.join(' ')}" data-summary-view="${view}" role="group" aria-label="${esc(t(view))}"><defs><clipPath id="${clip}"><path d="${renderClip(a)}"/></clipPath></defs><path class="outline" d="${renderOutline(a)}"/>${a.decoration}`;
- const bounded=!!(a.waist&&budget),before=bounded?budget.bytes:0,omittedMap=()=>`<p class="hint">${esc(mapOmitted())}</p>`;
+ const bounded=!!(a.waist&&budget),before=bounded?budget.bytes:0,omittedMap=whole=>`<p class="hint" role="status">${esc(summaryOmitted(view,whole))}</p>`,wholeMap=()=>`<section class="summary-surface"><h3>${t(view)}</h3>${omittedMap(true)}</section>`;
  // Include decoration and full SVG shell. Use UTF-8 bytes, and retain headroom
  // for browser SVG/HTML serialization before accumulating more history maps.
  const bytes=markup=>new TextEncoder().encode(markup).length+1024;
  if(bounded){
   const reserve=bytes(svgOpen+'</svg>');
-  if(before+reserve>Waist.limits.bytes)return omittedMap();
+  if(before+reserve>Waist.limits.bytes)return wholeMap();
   budget.bytes+=reserve;
  }
  holder.innerHTML=a.unavailable?'':strokesMarkup(shown,view,a,clip,false,budget);const omitted=holder.querySelector('.waist-map-omitted');omitted?.remove();
@@ -186,11 +188,11 @@ function bodyImages(strokes,prefix,editable=false,budget=waistBudget()){
   // Reconcile the full serialized SVG; never exceed the budget to include it.
   const actual=bytes(svgMarkup),charged=budget.bytes-before;
   if(actual>charged){
-   if(before+actual>Waist.limits.bytes)return omittedMap();
+   if(before+actual>Waist.limits.bytes)return wholeMap();
    budget.bytes=before+actual;
   }
  }
- return `<section class="summary-surface"><h3>${t(view)}</h3>${svgMarkup}${omitted?omittedMap():''}</section>`;
+ return `<section class="summary-surface"><h3>${t(view)}</h3>${svgMarkup}${omitted?omittedMap(false):''}</section>`;
  }).join('');
 }
 function projectionNote(strokes){return strokes.some(s=>!['F','B'].includes(s.view))?`<p class="hint">${S.lang==='zh'?'舊內外側筆畫以全身位置示意呈現，原始紀錄保持不變。':'Earlier side-view marks are shown as approximate locations; original records are unchanged.'}</p>`:'';}
@@ -213,11 +215,27 @@ function renderArea(){renderTheme();$('return-to-area').hidden=recordMethod==='a
 function selectStroke(id){if(writerConflict||store.load().readOnlyV2)return;ratingSnapshot=false;const s=S.draft.strokes.find(s=>s.id===id);if(!s)return;S.selected=id;const view=displayStrokes([s])[0]?.view||'F';if(S.view!==view)S.camera=null;S.view=view;S.mode='draw';S.fresh=false;$('stroke-options').open=false;renderRecord();}
 function closeEditor(){S.selected=null;renderEditor();renderCanvas();(recordMethod==='area'?$('tap-map-zoom'):$('drawing')).focus({preventScroll:true});}
 function renderHistory(){
- const readOnly=writerConflict||store.load().readOnlyV2===true,draft=S.draft,historyBudget=waistBudget();
+ const readOnly=writerConflict||store.load().readOnlyV2===true,draft=S.draft;
  const summaryText=(s,i)=>esc((i+1)+'. '+strokeLabel(s)+' · '+(s.severity===null?t('unrated'):s.severity+'/10'));
  $('summary-current').innerHTML=draft.strokes.length||(readOnly&&draft.workout)?`<h3>${t('currentDraft')} · ${esc(draft.date)}</h3>${readOnly&&draft.workout?`<p class="reader-note">${esc(draft.workout)}</p>`:''}${draft.strokes.length?`<div class="summary-surfaces">${bodyImages(draft.strokes,'summary',!readOnly)}</div>`:''}${projectionNote(draft.strokes)}${draft.strokes.map((s,i)=>`<div class="summary-observation">${readOnly?`<p>${summaryText(s,i)}</p>${s.note?`<p class="reader-note">${esc(s.note)}</p>`:''}`:`<button type="button" data-action="resume" data-value="${s.id}">${summaryText(s,i)}</button>`}${nearbyMarkup(s)}</div>`).join('')}`:'';
- $('history-list').innerHTML=S.entries.length?S.entries.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<article class="entry"><h3>${esc(e.date)} · ${e.strokes.length} ${t('count')}</h3>${e.workout?`<p>${esc(e.workout)}</p>`:''}<div class="summary-surfaces">${bodyImages(e.strokes,'hist-'+e.id,false,historyBudget)}</div>${projectionNote(e.strokes)}${e.strokes.map((s,i)=>`<p>${i+1}. ${esc(strokeLabel(s))} · ${s.severity}/10 ${s.note?' · '+esc(s.note):''}</p>${nearbyMarkup(s)}`).join('')}${readOnly?'':`<button data-action="delete-entry" data-value="${e.id}" type="button">${t('delete')}</button>`}</article>`).join(''):(draft.strokes.length?'':`<p>${t('empty')}</p>`);
+ $('history-list').innerHTML=S.entries.length?S.entries.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<article class="entry"><h3>${esc(e.date)} · ${e.strokes.length} ${t('count')}</h3>${e.workout?`<p>${esc(e.workout)}</p>`:''}${hasArt?`<button type="button" data-action="history-map" data-value="${esc(e.id)}" aria-expanded="false" aria-controls="hist-maps-${esc(e.id)}">${esc(historyMapLabel(false))}</button><div class="summary-surfaces" id="hist-maps-${esc(e.id)}" hidden></div>`:''}${projectionNote(e.strokes)}${e.strokes.map((s,i)=>`<p>${i+1}. ${esc(strokeLabel(s))} · ${s.severity}/10 ${s.note?' · '+esc(s.note):''}</p>${nearbyMarkup(s)}`).join('')}${readOnly?'':`<button data-action="delete-entry" data-value="${e.id}" type="button">${t('delete')}</button>`}</article>`).join(''):(draft.strokes.length?'':`<p>${t('empty')}</p>`);
+ // Keep every observation visible in the list, while mounting one complete
+ // historical entry's front/back pair at a time with its own fresh budget.
+ if(S.historyMapId===null||(S.historyMapId&&!S.entries.some(e=>e.id===S.historyMapId)))S.historyMapId=S.entries.slice().sort((a,b)=>b.date.localeCompare(a.date))[0]?.id||null;
+ renderHistoryMaps();
  const old=mergedLegacy();$('legacy-history').innerHTML=old.length?old.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<article class="entry"><h3>${esc(e.date)}</h3>${e.workout?`<p>${esc(e.workout)}</p>`:''}${Object.entries(e.parts).map(([k,p])=>`<p>${esc(partLabel(k))} · ${p.s>0?p.s+'/10':t('unrated')}${p.n?' · '+esc(p.n):''}</p>`).join('')}</article>`).join(''):`<p>${t('empty')}</p>`;
+}
+function renderHistoryMaps(){
+ const host=$('history-list');
+ for(const control of host.querySelectorAll('[data-action=history-map]')){
+  const open=control.dataset.value===S.historyMapId,surfaces=$(control.getAttribute('aria-controls'));
+  control.setAttribute('aria-expanded',String(open));control.textContent=historyMapLabel(open);
+  if(!open){surfaces.replaceChildren();surfaces.hidden=true;}
+ }
+ // Remove all previously expanded maps before mounting the new pair so even
+ // transient DOM size cannot accumulate across history entries.
+ const entry=S.entries.find(e=>e.id===S.historyMapId);
+ if(entry){const surfaces=$('hist-maps-'+entry.id);if(surfaces){surfaces.innerHTML=bodyImages(entry.strokes,'hist-'+entry.id,false,waistBudget());surfaces.hidden=false;}}
 }
 function mergedLegacy(){const m=new Map(S.legacy.map(e=>[e.id,e]));for(const e of S.importedLegacy)if(!m.has(e.id))m.set(e.id,e);return [...m.values()];}
 function renderTrendOverview(){
@@ -284,7 +302,7 @@ $('note').addEventListener('focus',()=>{if(current())checkpoint();});$('note').a
 $('date').addEventListener('change',()=>{try{const next={...S.draft,date:$('date').value};D.validateDraft(next);checkpoint();S.draft=next;persist();}catch{announce(t('invalidDate'));$('date').value=S.draft.date;}});
 $('workout').addEventListener('focus',checkpoint);$('workout').addEventListener('input',()=>{S.draft.workout=$('workout').value;persist();});
 $('clear').addEventListener('click',()=>{checkpoint();S.draft=blank();S.selected=null;persist();renderRecord();announce(t('cleared'));});
-$('save').addEventListener('click',()=>{if(!S.draft.strokes.length){announce(t('needStroke'));return;}const pending=S.draft.strokes.find(s=>s.severity===null);if(pending){selectStroke(pending.id);announce(t('needScores'));return;}const entry={...copy(S.draft),id:uid()};void commitRecord(async()=>{const r=await write('saveEntry',entry);if(!r.ok){announce(t('notSaved'));renderWarnings();return;}reload();S.undo=[];S.selected=null;S.tab='history';render();announce(t('saved')+(r.warning?' '+t('draftFailed'):''));});});
+$('save').addEventListener('click',()=>{if(!S.draft.strokes.length){announce(t('needStroke'));return;}const pending=S.draft.strokes.find(s=>s.severity===null);if(pending){selectStroke(pending.id);announce(t('needScores'));return;}const entry={...copy(S.draft),id:uid()};void commitRecord(async()=>{const r=await write('saveEntry',entry);if(!r.ok){announce(t('notSaved'));renderWarnings();return;}reload();S.undo=[];S.selected=null;S.historyMapId=entry.id;S.tab='history';render();announce(t('saved')+(r.warning?' '+t('draftFailed'):''));});});
 $('language').addEventListener('click',()=>{S.lang=S.lang==='zh'?'en':'zh';try{storage.setItem('bodymap.lang',JSON.stringify(S.lang));}catch{}announce('');render();});
 $('trend-part').addEventListener('change',renderTrend);
 function download(name,text,type='application/json'){if(new Blob([text]).size>50*1024*1024){announce(S.lang==='zh'?'備份超過50 MiB，下載未建立；原始資料未改動。':'Backup exceeds 50 MiB; download was not created. Original data is unchanged.');return false;}let url;try{url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;}catch{announce(t('downloadFailed'));return false;}}
@@ -336,6 +354,7 @@ document.addEventListener('click',event=>{
  if(action==='resume'){S.tab='record';render();selectStroke(value);return;}
  if(action==='select'){selectStroke(value);return;}
 
+ if(action==='history-map'){S.historyMapId=S.historyMapId===value?'':value;renderHistoryMaps();control.scrollIntoView({block:'nearest'});return;}
  if(action==='range'){S.range=Number(value);renderTrend();return;}
  if(action==='history-view'){const[id,view]=value.split(':');S.historyViews[id]=view;renderHistory();return;}
  if(action==='delete-entry'){if(!confirm(t('confirmDelete')))return;void commitRecord(async()=>{const r=await write('deleteEntry',value);if(!r.ok){announce(t('notSaved'));renderWarnings();return;}const memoryDraft=S.draft;reload();S.draft=memoryDraft;renderHistory();});}

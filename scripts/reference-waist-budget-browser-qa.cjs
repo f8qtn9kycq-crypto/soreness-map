@@ -3,35 +3,65 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const url=new URL(process.env.APP_URL||'http://127.0.0.1:8770/');url.search='';
 const raw=page=>page.evaluate(()=>localStorage.getItem(FREEHAND_DATA.VERSIONED_STORAGE_KEY));
+const fixtures=['long-paths','dense-tiny-paths','three-back-strokes','outside-waist-arm','one-complex-entry'];
 (async()=>{for(const engine of [chromium,webkit]){
  const browser=await engine.launch();try{
- for(const fixture of ['long-paths','dense-tiny-paths']){
+ for(const fixture of fixtures){
  const page=await browser.newPage({viewport:{width:375,height:844},acceptDownloads:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url.href);
- const dense=fixture==='dense-tiny-paths';
- const seed=await page.evaluate(dense=>{
+ const seed=await page.evaluate(fixture=>{
   const D=FREEHAND_DATA,store=D.createVersionedStore(localStorage,{allowV2Write:true});
-  const pts=dense?[[.5,.3],[.5,.31]]:Array.from({length:11},(_,i)=>[(i%2?435:215)+50, (i%2?845:541)+40].map((x,j)=>x/(j?1538:734)));
-  const entry=(i,pose,number)=>({id:'synthetic-entry-'+i,date:'2026-12-20',workout:'',strokes:Array.from({length:number},(_,j)=>({id:'synthetic-stroke-'+i+'-'+j,view:'F',artVersion:'surface-v1',pose,points:pts,width:.02,severity:4,part:null,note:''}))});
-  const count=dense?100:45;
-  const entries=Array.from({length:count},(_,i)=>entry(i,'reference-feet-v2',dense?1:i<30?2:1));
-  entries.push(entry(count,'reference-feet-v1',1),entry(count+1,'reference-feet-v1',1));
-  const draft={date:'2026-12-20',workout:'',strokes:[{...entries[0].strokes[0],id:'draft-1',points:[[(320+50)/734,(300+40)/1538],[(325+50)/734,(320+40)/1538]]}]};
+  const view=fixture==='three-back-strokes'?'B':'F',box=FREEHAND_ART.get(view,'reference-feet-v2').box;
+  const pts=fixture==='outside-waist-arm'?Array.from({length:600},(_,i)=>[(205-box[0]+Math.sin(i)*3)/box[2],(400-box[1]+i/40)/box[3]]):['dense-tiny-paths','three-back-strokes'].includes(fixture)?[[.5,.3],[.5,.31]]:Array.from({length:11},(_,i)=>[(i%2?435:215)+50, (i%2?845:541)+40].map((x,j)=>x/(j?1538:734)));
+  const entry=(i,pose,number)=>({id:'synthetic-entry-'+i,date:'2026-12-20',workout:'',strokes:Array.from({length:number},(_,j)=>({id:'synthetic-stroke-'+i+'-'+j,view,artVersion:'surface-v1',pose,points:pts,width:.02,severity:4,part:null,note:''}))});
+  const count={'long-paths':45,'dense-tiny-paths':100,'three-back-strokes':60,'outside-waist-arm':20,'one-complex-entry':1}[fixture];
+  const entries=Array.from({length:count},(_,i)=>entry(i,'reference-feet-v2',fixture==='one-complex-entry'?100:['three-back-strokes','outside-waist-arm'].includes(fixture)?3:fixture==='long-paths'&&i<30?2:1));
+  if(['dense-tiny-paths','long-paths'].includes(fixture))entries.push(entry(count,'reference-feet-v1',1),entry(count+1,'reference-feet-v1',1));
+  const draft={date:'2026-12-20',workout:'',strokes:[{...entries[0].strokes[0],id:'draft-1',points:[[.5,.2],[.51,.21]]}]};
   const backup=D.makeBackup([],entries,draft),r=store.importBackup(backup,store.load().writeSnapshot);if(!r.ok)throw Error(r.error);
   return backup;
- },dense);
+ },fixture);
  const before=await raw(page);await page.reload();await page.locator('[data-tab=history]').click();
- const checked=await page.evaluate(()=>{
-  const host=document.querySelector('#history-list'),maps=[...host.querySelectorAll('svg.summary-map')],paths=maps.flatMap(m=>[...m.querySelectorAll('path.paint')]),revised=maps.filter(m=>m.querySelector('.outline').getAttribute('d')===FREEHAND_ART.get('F','reference-feet-v2').renderOutline||m.querySelector('.outline').getAttribute('d')===FREEHAND_ART.get('B','reference-feet-v2').renderOutline);
-  const encoder=new TextEncoder();
-  return {entries:host.querySelectorAll('article.entry').length,rows:[...host.querySelectorAll('article.entry > p')].length,mapOmitted:host.querySelectorAll('.waist-map-omitted,p.hint').length,drawn:paths.length,revisedBytes:revised.reduce((n,m)=>n+encoder.encode(m.outerHTML).length,0),draftMarks:document.querySelectorAll('#summary-current path.paint').length};
+ const initial=await page.evaluate(()=>{
+  const host=document.querySelector('#history-list'),maps=[...host.querySelectorAll('svg.summary-map')],paths=maps.flatMap(m=>[...m.querySelectorAll('path.paint')]);
+  return {entries:host.querySelectorAll('article.entry').length,rows:[...host.querySelectorAll('article.entry > p')].length,mapPairs:host.querySelectorAll('article.entry:has(svg.summary-map)').length,drawn:paths.length,bytes:maps.reduce((n,m)=>n+new TextEncoder().encode(m.outerHTML).length,0),notices:[...host.querySelectorAll('.summary-surface p.hint')].map(e=>e.textContent),draftMarks:document.querySelectorAll('#summary-current path.paint').length};
  });
- assert.equal(checked.entries,dense?102:47);assert.equal(checked.rows,dense?102:77);assert(checked.mapOmitted>0&&checked.drawn<(dense?102:77));assert(checked.revisedBytes<4*1024*1024,JSON.stringify(checked));assert.equal(checked.draftMarks,1);
+ assert.equal(initial.entries,seed.drawEntries.length);assert.equal(initial.rows,seed.drawEntries.reduce((n,e)=>n+e.strokes.length,0));assert.equal(initial.draftMarks,1);
+ assert.equal(initial.mapPairs,1);
+ // Real click on the oldest control; keyboard toggling and language change.
+ const controls=page.locator('#history-list [data-action=history-map]');
+ const n=seed.drawEntries.length,last=controls.last();
+ assert.equal(await controls.count(),n);
+ if(n>1){await last.click();assert.equal(await last.getAttribute('aria-expanded'),'true');assert.equal(await controls.first().getAttribute('aria-expanded'),'false');}
+ await last.focus();await last.press('Enter');assert.equal(await last.getAttribute('aria-expanded'),'false');
+ assert.equal(await page.locator('#history-list svg.summary-map').count(),0);
+ await last.press('Enter');assert.equal(await last.getAttribute('aria-expanded'),'true');
+ await page.locator('#language').click();assert.match(await last.innerText(),/Hide body map/);
+ assert.equal(await last.getAttribute('aria-expanded'),'true');
+ // Inspect every retained entry in the native engine; each entry gets a fresh
+ // bounded pair, all normal marks remain visible, and no deferred map is mistaken for omission.
+ const all=await page.evaluate(()=>{
+  const host=document.querySelector('#history-list'),controls=[...host.querySelectorAll('[data-action=history-map]')],results=[];
+  for(const control of controls){
+   if(control.getAttribute('aria-expanded')!=='true')control.click();
+   const body=document.getElementById(control.getAttribute('aria-controls')),maps=[...body.querySelectorAll('svg.summary-map')],marks=maps.flatMap(m=>[...m.querySelectorAll('path.paint')].map(p=>p.dataset.renderId));
+   results.push({id:control.dataset.value,mapViews:maps.map(m=>m.dataset.summaryView),marks,notices:[...body.querySelectorAll('.summary-surface p.hint')].map(e=>e.textContent),mounted:host.querySelectorAll('svg.summary-map').length,bytes:maps.reduce((n,m)=>n+new TextEncoder().encode(m.outerHTML).length,0)});
+  }
+  return results;
+ });
+ for(const r of all){
+  const e=seed.drawEntries.find(e=>e.id===r.id);assert(e);assert(r.mounted<=2);assert(r.bytes<4*1024*1024);
+  if(fixture==='one-complex-entry'){
+   assert(r.marks.length<e.strokes.length);assert(r.notices.length);assert(r.notices.every(n=>/^(Front|Back) (map: some marks are omitted|body map could not be displayed).*list and backup remain complete/i.test(n)),JSON.stringify(r.notices));
+  }else {
+   assert.deepEqual(r.mapViews,['F','B']);assert.deepEqual(r.marks,e.strokes.map(s=>s.id));assert.deepEqual(r.notices,[]);
+  }
+ }
  assert.equal(await raw(page),before);
  await page.locator('#backup-options').evaluate(e=>e.open=true);
  const dl=page.waitForEvent('download');await page.locator('#export-all').click();const download=await dl,parsed=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
  assert.deepEqual(parsed.drawEntries,seed.drawEntries);assert.deepEqual(parsed.drawDraft,seed.drawDraft);
- assert.deepEqual(errors,[]);console.log(engine.name(),fixture,JSON.stringify(checked),'raw/backup unchanged PASS');
+ assert.deepEqual(errors,[]);console.log(engine.name(),fixture,JSON.stringify({entries:n,checked:all.length,drawn:all.reduce((sum,r)=>sum+r.marks.length,0),notices:all.flatMap(r=>r.notices),maxBytes:Math.max(...all.map(r=>r.bytes)),rawBackup:'unchanged'}),'PASS');
  await page.close();
  }
  }finally{await browser.close();}
