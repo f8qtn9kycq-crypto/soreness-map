@@ -202,6 +202,7 @@ function mount(root=document, options={}) {
     // Coordinates are authored in the unchanged front/back artwork. Mirroring
     // respects the person's actual side (their right is screen-left only in front).
     const horizontalCenter=view==='F'?320:1143;
+    const upperActive=view==='F'&&art.pose==='reference-feet-v2'&&options.enableUpper?.()===true;
     function location(side,id,zone,points){
       const onScreenLeft=side==='C'||(view==='F'?side==='R':side==='L');
       const path=points.map(([x,y],i)=>(i?'L':'M')+(onScreenLeft?x:2*horizontalCenter-x)+' '+y).join(' ')+'Z';
@@ -268,7 +269,7 @@ function mount(root=document, options={}) {
     // These are selectable felt locations, not individual anatomy.
     function torsoLocations(side) {
       const specs=view==='F'?[
-        [[[342,208,247,270,304],[388,210,247,272,304],[412,220,247,272,304],[440,215,247,270,304]],
+        [[[(upperActive?368:342),upperActive?209:208,247,270,304],[388,210,247,272,304],[412,220,247,272,304],[440,215,247,270,304]],
          [['chest','outer','胸外側','outer chest'],['chest','center','胸中間','middle chest'],['chest','inner','胸內側（靠正中）','inner chest (near center)']]],
         [[[446,219,251,283,320],[523,228,255,284,320],[590,223,252,283,320]],
          [['obliques',null,'腹外側','outer abdomen'],['abs',null,'腹中間','middle abdomen'],['abs','inner','腹內側','inner abdomen']]],
@@ -307,7 +308,9 @@ function mount(root=document, options={}) {
         ...location(side,id,null,points),jointSurround:true,surfaceLabel:[zh,en]
       }));
     }
-    const surface=['R','L'].flatMap(side=>[...thighLocations(side),...shoulderLocations(side),...torsoLocations(side),...jointSurroundLocations(side),...(view==='F' ? [
+    const surface=['R','L'].flatMap(side=>[...thighLocations(side),...shoulderLocations(side),...torsoLocations(side),...jointSurroundLocations(side),...(upperActive?[
+      {...location(side,'chest','upper',[[224,342],[304,342],[304,368],[219,368]]),torsoSurface:true,upperChest:true,surfaceLabel:['上胸（鎖骨下方）','upper chest (below collarbone)']}
+    ]:[]),...(view==='F' ? [
       // Side-rib landmark carved out of the outer chest/abdomen transition.
       // Its front-view path does not extend into the back or change the artwork.
       {...location(side,'lateralRibs',null,[[215,426],[239,426],[249,448],[249,478],[243,501],[225,501],[222,460]]), lateralSurface:true},
@@ -465,6 +468,13 @@ function mount(root=document, options={}) {
         });
         if(samples.every(xy=>inside(...xy)))return {...r,mark:path(samples)};
       }
+    }
+    if(r.upperChest){
+      const axis=320,mirrored=sideLeft?1:-1;
+      // Stable short ~30 degree down-and-out cue. It marks location, not a direction of pain.
+      const samples=Array.from({length:25},(_,i)=>{const u=(i-12)/12;return [axis+mirrored*(-56-15*u),355+8.66*u+1.2*(u*u-.5)];});
+      if(samples.every(xy=>inside(...xy)))return {...r,mark:path(samples)};
+      return null;
     }
     if(r.torsoSurface&&r.id==='chest'){
       // A short, mirrored surface cue, not a muscle-fiber direction or a pain path.
@@ -675,6 +685,15 @@ function mount(root=document, options={}) {
     const jointSurround=hits.find(({r})=>r.jointSurround);
     if(jointSurround){selectHit(jointSurround,p);return;}
 
+    if(view==='F'&&tapMatrix&&pathList.some(h=>h.r.upperChest)){
+      const side=p.x<320?'R':'L',upper=pathList.find(h=>h.r.upperChest&&h.r.side===side);
+      const visible=(hit,pt)=>hit?.shape.isPointInFill(pt)&&outline.isPointInFill(pt);
+      const inset=Math.min(9,1.5/Math.hypot(tapMatrix.a,tapMatrix.b));
+      if(upper&&Math.abs(p.y-368)<=inset&&visible(upper,pointAt(p.x,368-inset))){
+        const lower=pathList.find(h=>h.r.id==='chest'&&!h.r.upperChest&&h.r.side===side&&visible(h,pointAt(p.x,368+inset)));
+        if(lower){candidates.replaceChildren(...[upper,lower].map(h=>node('button',name(h.r),()=>selectHit(h,null,true))));candidates.hidden=false;feedback(t('pick'));return;}
+      }
+    }
     const midline=hits.find(({r})=>r.midlineSurface);
     if(view==='F'&&tapMatrix&&p.y>=348&&p.y<=434){
       const relative=p.x-320, edge=relative<0?304:336;

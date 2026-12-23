@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - run: node --test tests/ui-theme.test.cjs tests/area-record-data.test.cjs tests/area-art-alignment.test.cjs tests/freehand-data.test.cjs tests/freehand-location.test.cjs tests/freehand-trend.test.cjs tests/freehand-summary.test.cjs tests/freehand-anatomy.test.cjs tests/reference-pose-reader.test.cjs tests/reference-pose-writer-preflight.test.cjs tests/reference-waist.test.cjs tests/upper-chest-reader.test.cjs
+      - run: node --test tests/ui-theme.test.cjs tests/area-record-data.test.cjs tests/area-art-alignment.test.cjs tests/freehand-data.test.cjs tests/freehand-location.test.cjs tests/freehand-trend.test.cjs tests/freehand-summary.test.cjs tests/freehand-anatomy.test.cjs tests/reference-pose-reader.test.cjs tests/reference-pose-writer-preflight.test.cjs tests/reference-waist.test.cjs tests/upper-chest-reader.test.cjs tests/upper-chest-writer-preflight.test.cjs
       - run: node --check assets/freehand-app.js && node --check assets/freehand-art.js
       - run: node tests/phase1.test.cjs
       - run: node tests/female-map.test.cjs
@@ -89,6 +89,13 @@ jobs:
           node scripts/area-tap-chest-cue-browser-qa.cjs
           APP_URL=http://127.0.0.1:8771/ node scripts/upper-chest-reader-browser-qa.cjs
           APP_URL=http://127.0.0.1:8771/ node scripts/upper-chest-reader-status-browser-qa.cjs
+          APP_URL=http://127.0.0.1:8771/ node scripts/upper-chest-writer-preflight-browser-qa.cjs
+          # Test against actual released reader, pre-reader and prior codec, not conditional commits.
+          UPPER_READER_PIN=5d81ce49ed763a491a6c851d460ed567724264ce
+          PRE_UPPER_PIN=c65025895d715b9c171fc74d51b62613858928bc
+          DEPLOYED_V2_PIN=5fc8b9d97d6f2cffba02cd37759c22c31f4f7add
+          git fetch --no-tags --depth=1 origin "$UPPER_READER_PIN" "$PRE_UPPER_PIN" "$DEPLOYED_V2_PIN"
+          APP_URL=http://127.0.0.1:8771/ UPPER_READER_PIN="$UPPER_READER_PIN" PRE_UPPER_PIN="$PRE_UPPER_PIN" DEPLOYED_V2_PIN="$DEPLOYED_V2_PIN" node scripts/upper-chest-historical-local-qa.cjs
           node scripts/deltoid-presentation-browser-qa.cjs
           node scripts/summary-palette-browser-qa.cjs
           node scripts/area-record-compatibility-qa.cjs
