@@ -167,14 +167,30 @@ function nearbyMarkup(s){
 function bodyImages(strokes,prefix,editable=false,budget=waistBudget()){
  if(!hasArt)return '';
  const shown=displayStrokes(strokes);
- return ['F','B'].map(view=>{const a=drawingArt(view,recordPose(strokes)),clip=prefix+'-'+view,holder=document.createElementNS('http://www.w3.org/2000/svg','svg');if(a.waist&&budget){
-  const bytes=renderOutline(a).length+renderClip(a).length+512;
-  if(budget.bytes+bytes>Waist.limits.bytes)return `<p class="hint">${esc(mapOmitted())}</p>`;
-  budget.bytes+=bytes;
+ return ['F','B'].map(view=>{const a=drawingArt(view,recordPose(strokes)),clip=prefix+'-'+view,holder=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ const svgOpen=`<svg class="summary-map" viewBox="${a.box.join(' ')}" data-summary-view="${view}" role="group" aria-label="${esc(t(view))}"><defs><clipPath id="${clip}"><path d="${renderClip(a)}"/></clipPath></defs><path class="outline" d="${renderOutline(a)}"/>${a.decoration}`;
+ const bounded=!!(a.waist&&budget),before=bounded?budget.bytes:0,omittedMap=()=>`<p class="hint">${esc(mapOmitted())}</p>`;
+ // Include decoration and full SVG shell. Use UTF-8 bytes, and retain headroom
+ // for browser SVG/HTML serialization before accumulating more history maps.
+ const bytes=markup=>new TextEncoder().encode(markup).length+1024;
+ if(bounded){
+  const reserve=bytes(svgOpen+'</svg>');
+  if(before+reserve>Waist.limits.bytes)return omittedMap();
+  budget.bytes+=reserve;
  }
  holder.innerHTML=a.unavailable?'':strokesMarkup(shown,view,a,clip,false,budget);const omitted=holder.querySelector('.waist-map-omitted');omitted?.remove();
  if(editable)holder.querySelectorAll('.paint').forEach((path,i)=>{const s=shown.find(s=>s.id===path.dataset.renderId&&s.view===view);if(!s)return;const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.dataset.summaryStroke=s.id;g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',`${strokes.findIndex(x=>x.id===s.id)+1}. ${strokeLabel(s)} · ${s.severity===null?t('unrated'):s.severity+'/10'}`);const hit=document.createElementNS('http://www.w3.org/2000/svg','path');hit.setAttribute('class','summary-hit');hit.setAttribute('d',path.getAttribute('d'));hit.setAttribute('stroke-width',String(Math.max(Number(path.getAttribute('stroke-width')),a.box[3]*24/350)));path.replaceWith(g);g.append(hit,path);});
- return `<section class="summary-surface"><h3>${t(view)}</h3><svg class="summary-map" viewBox="${a.box.join(' ')}" data-summary-view="${view}" role="group" aria-label="${esc(t(view))}"><defs><clipPath id="${clip}"><path d="${renderClip(a)}"/></clipPath></defs><path class="outline" d="${renderOutline(a)}"/>${a.decoration}${holder.innerHTML}</svg>${omitted?`<p class="hint">${esc(mapOmitted())}</p>`:''}</section>`;
+ const svgMarkup=svgOpen+holder.innerHTML+'</svg>';
+ if(bounded){
+  // A rendered path can have additional hit/number/accessibility markup.
+  // Reconcile the full serialized SVG; never exceed the budget to include it.
+  const actual=bytes(svgMarkup),charged=budget.bytes-before;
+  if(actual>charged){
+   if(before+actual>Waist.limits.bytes)return omittedMap();
+   budget.bytes=before+actual;
+  }
+ }
+ return `<section class="summary-surface"><h3>${t(view)}</h3>${svgMarkup}${omitted?omittedMap():''}</section>`;
  }).join('');
 }
 function projectionNote(strokes){return strokes.some(s=>!['F','B'].includes(s.view))?`<p class="hint">${S.lang==='zh'?'舊內外側筆畫以全身位置示意呈現，原始紀錄保持不變。':'Earlier side-view marks are shown as approximate locations; original records are unchanged.'}</p>`:'';}
