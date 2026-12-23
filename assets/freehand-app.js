@@ -4,7 +4,7 @@
 const D=window.FREEHAND_DATA,$=id=>document.getElementById(id),hasArt=!!window.FREEHAND_ART&&!!window.FEMALE_MAP;
 if(!D||!window.detailedLocations){$('status').innerHTML='載入失敗 / Load failed. <a href="legacy.html">舊版記錄 / Legacy log</a>';return;}
 const Summary=window.FREEHAND_SUMMARY;
-let areaMap=null,areaRenderBudget=null,recordMethod=new URLSearchParams(location.search).get('record')==='draw'?'draw':'area';
+let areaMap=null,recordMethod=new URLSearchParams(location.search).get('record')==='draw'?'draw':'area';
 const A=hasArt?window.FREEHAND_ART:{version:'surface-v1',get:()=>({box:[0,0,320,1000],outline:'',decoration:'',labels:[]})};
 const copy=x=>JSON.parse(JSON.stringify(x)),today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
 const blank=()=>({date:today(),workout:'',strokes:[]});
@@ -200,14 +200,14 @@ function renderRecord(){renderCanvas();renderControls();renderList();renderEdito
 function renderTheme(){const b=$('theme-toggle');b.textContent=S.lang==='zh'?'深色模式':'Dark mode';b.setAttribute('aria-pressed',String(window.SORENESS_THEME?.current()==='dark'));}
 document.addEventListener('themechange',renderTheme);
 $('theme-toggle').addEventListener('click',()=>window.SORENESS_THEME.apply(window.SORENESS_THEME.current()==='dark'?'light':'dark',true));
-function renderArea(){const budget=areaRenderBudget=waistBudget();renderTheme();$('return-to-area').hidden=recordMethod==='area';$('return-to-area').textContent=S.lang==='zh'?'回到點選':'Back to tapping';
+function renderArea(){renderTheme();$('return-to-area').hidden=recordMethod==='area';$('return-to-area').textContent=S.lang==='zh'?'回到點選':'Back to tapping';
  $('area-record').hidden=recordMethod!=='area';$('freehand-record').hidden=recordMethod!=='draw';$('area-undo').hidden=recordMethod!=='area';
  $('area-undo').querySelector('button').disabled=!S.undo.length;
  $('area-undo').querySelector('button').textContent=t('undo');
  for(const b of $('record-method').querySelectorAll('button')){b.textContent=b.dataset.recordMethod==='area'?(S.lang==='zh'?'點選部位':'Tap an area'):(S.lang==='zh'?'手繪':'Draw');b.classList.toggle('on',b.dataset.recordMethod===recordMethod);b.setAttribute('aria-pressed',String(b.dataset.recordMethod===recordMethod));}
  $('area-draft-hint').textContent=S.lang==='zh'?'點選會保留在此瀏覽器的草稿；評分後按儲存才會加入紀錄。':'Selections stay in this browser’s draft. Rate them and press Save to add them to History.';
  if(!areaMap)return;
- areaMap.update({lang:S.lang,view:S.view,selections:S.draft.strokes.filter(s=>s.area).map(s=>({...s,region:areaMap.region(s.area),mark:s.area.key.includes(':head:')||!A.get(s.view,s.pose==='reference-feet-v2'?'reference-feet-v2':undefined)?null:dPath(s,A.get(s.view,s.pose==='reference-feet-v2'?'reference-feet-v2':undefined),budget)})),strokes:S.draft.strokes,color});
+ areaMap.update({lang:S.lang,view:S.view,selections:S.draft.strokes.filter(s=>s.area).map(s=>({...s,region:areaMap.region(s.area)})),strokes:S.draft.strokes,color});
 }
 
 function selectStroke(id){if(writerConflict||store.load().readOnlyV2)return;ratingSnapshot=false;const s=S.draft.strokes.find(s=>s.id===id);if(!s)return;S.selected=id;const view=displayStrokes([s])[0]?.view||'F';if(S.view!==view)S.camera=null;S.view=view;S.mode='draw';S.fresh=false;$('stroke-options').open=false;renderRecord();}
@@ -344,7 +344,14 @@ document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return
 if(!window.AREA_TAP)recordMethod='draw';
 if(window.AREA_TAP&&hasArt)areaMap=window.AREA_TAP.mount($('area-record'),{
  prefix:'tap-',splitNeck:true,outlineAreaMarks:true,art:view=>drawingArt(view,recordPose()),
- paint(view){const a=drawingArt(view,recordPose());return a.unavailable?'':strokesMarkup(displayStrokes(S.draft.strokes.filter(s=>!s.area)),view,a,'tap-display-clip',false,areaRenderBudget||waistBudget());},
+ prepareMap(view){
+  // One actual map repaint owns one budget. Area marks and freehand share it
+  // in that order; switching views never reuses spent work from the old map.
+  const budget=waistBudget(),marks=new Map();
+  for(const s of S.draft.strokes){if(!s.area||s.view!==view)continue;const a=A.get(s.view,s.pose==='reference-feet-v2'?'reference-feet-v2':undefined);marks.set(s.id,s.area.key.includes(':head:')||!a?null:dPath(s,a,budget));}
+  const a=drawingArt(view,recordPose()),paint=a.unavailable?'':strokesMarkup(displayStrokes(S.draft.strokes.filter(s=>!s.area)),view,a,'tap-display-clip',false,budget);
+  return {marks,paint};
+ },
  canAdd(){if(S.draft.strokes.length<200)return true;announce(S.lang==='zh'?'本次已達200筆上限。':'Maximum 200 strokes per entry.');return false;},
  onView(view){S.view=view;S.camera=null;},
  onDraw(){recordMethod='draw';renderRecord();$('drawing').focus({preventScroll:true});},

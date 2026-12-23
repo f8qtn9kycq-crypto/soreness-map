@@ -84,6 +84,7 @@ jobs:
           node scripts/area-record-browser-qa.cjs
           node scripts/reference-waist-browser-qa.cjs
           node scripts/reference-waist-budget-browser-qa.cjs
+          node scripts/reference-waist-repaint-browser-qa.cjs
           node scripts/area-tap-chest-cue-browser-qa.cjs
           node scripts/deltoid-presentation-browser-qa.cjs
           node scripts/summary-palette-browser-qa.cjs
