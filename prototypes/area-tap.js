@@ -458,6 +458,26 @@ function mount(root=document, options={}) {
         if(samples.every(xy=>inside(...xy)))return {...r,mark:path(samples)};
       }
     }
+    if(r.torsoSurface&&r.id==='chest'){
+      // A short, mirrored surface cue, not a muscle-fiber direction or a pain path.
+      // Each chest column keeps its existing hit polygon and stable interior anchor.
+      const outward=sideLeft?-1:1;
+      // Outer chest follows the near-axillary silhouette; inside columns
+      // use a shallower short cue like the approved surface illustration.
+      const outer=r.zone==='outer';
+      const halfX=outer?8:Math.min(15,box.width*.46);
+      const halfY=outer?22:halfX*.76;
+      // Small anchor offsets keep adjacent rounded strokes visibly separate
+      // even at 320px. All anchors remain within their own surface column.
+      const centerY=at.y+(r.zone==='inner'?10:r.zone==='center'?-10:-17);
+      for(const factor of [1,.85,.7,.5,.33]){
+        const samples=Array.from({length:25},(_,i)=>{
+          const u=(i-12)/12;
+          return [at.x+outward*u*halfX*factor,centerY+(u+.12*(u*u-.5))*halfY*factor];
+        });
+        if(samples.every(xy=>inside(...xy)))return {...r,mark:path(samples)};
+      }
+    }
     if(lane?.samples?.length>2)return {...r,lane:lane.side,mark:path(lane.samples)};
     const profile=markDirection[r.id];
     if(!profile)return null;
