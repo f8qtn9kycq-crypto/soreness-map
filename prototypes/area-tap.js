@@ -100,6 +100,10 @@ function mount(root=document, options={}) {
       return pair;
     }));
     syncMarkWidth();
+    const omitted=(recordedSelections||[]).some(r=>r.view===view&&r.mark===null&&r.id!=='head');
+    let omissionNote=$('waist-omitted');
+    if(!omissionNote&&(omitted||svg.dataset.waistPaintOmitted==='true')){omissionNote=document.createElement('p');omissionNote.id=(options.prefix||'')+'waist-omitted';omissionNote.className='hint';omissionNote.setAttribute('role','status');svg.after(omissionNote);}
+    if(omissionNote){omissionNote.hidden=!(omitted||svg.dataset.waistPaintOmitted==='true');omissionNote.textContent=lang==='zh'?'部分圖上標記因顯示上限省略；文字清單與備份仍完整。':'Some map marks are omitted due to display limits. The list and backup remain complete.';}
     const root=$('selected'), items=[...selected.values()];
     root.replaceChildren();
     let list=root, disclosure;
@@ -188,8 +192,10 @@ function mount(root=document, options={}) {
     svg.dataset.mode=mode;svg.replaceChildren();pathList=[];
     const defs=make('defs'), bodyClip=make('clipPath',{id:(options.prefix||'')+'body-clip'});
     outline=make('path',{d:art.outline});
-    bodyClip.append(outline);defs.append(bodyClip);svg.append(defs);
-    svg.append(make('path',{d:art.displayOutline||art.outline,fill:'#fcebdc',stroke:'#72594c','stroke-width':3}));
+    bodyClip.append(outline);defs.append(bodyClip);
+    const displayClip=make('clipPath',{id:(options.prefix||'')+'display-clip'});
+    displayClip.append(make('path',{d:art.renderClip||art.outline}));defs.append(displayClip);svg.append(defs);
+    svg.append(make('path',{d:art.renderOutline||art.displayOutline||art.outline,fill:'#fcebdc',stroke:'#72594c','stroke-width':3}));
     const areas=make('g',{'clip-path':'url(#'+(options.prefix||'')+'body-clip)',class:'on-body'});svg.append(areas);
     // Surface-location shapes are broad landmarks, not individual muscle paths.
     // Coordinates are authored in the unchanged front/back artwork. Mirroring
@@ -344,8 +350,8 @@ function mount(root=document, options={}) {
     const decoration=make('g',{class:'on-body'});
     decoration.innerHTML=art.decoration;
     svg.append(decoration);
-    selectionLayer=make('g',{'clip-path':'url(#'+(options.prefix||'')+'body-clip)',class:'on-body'});
-    drawingLayer=make('g',{'clip-path':'url(#'+(options.prefix||'')+'body-clip)',class:'on-body'});
+    selectionLayer=make('g',{'clip-path':'url(#'+(options.prefix||'')+'display-clip)',class:'on-body'});
+    drawingLayer=make('g',{'clip-path':'url(#'+(options.prefix||'')+'display-clip)',class:'on-body'});
     svg.append(selectionLayer,drawingLayer);
     repaintStrokes();repaintSelection();
     const opts=new Map();
@@ -358,7 +364,7 @@ function mount(root=document, options={}) {
     $('candidates').hidden=true;
   }
   function repaintStrokes(){
-    if(options.paint){drawingLayer.innerHTML=options.paint(view);drawingLayer.querySelectorAll('.paint').forEach(p=>p.classList.add('recorded-freehand'));return;}
+    if(options.paint){drawingLayer.innerHTML=options.paint(view);const omitted=drawingLayer.querySelector('.waist-map-omitted');svg.dataset.waistPaintOmitted=String(!!omitted);omitted?.remove();drawingLayer.querySelectorAll('.paint').forEach(p=>p.classList.add('recorded-freehand'));return;}
     const lines=[...strokes[view], ...(gesture?.points ? [gesture.points]:[])];
     drawingLayer.replaceChildren(...lines.map(points=>make('path',{
       d:points.length===1?`M ${points[0].x} ${points[0].y} l .1 0`:points.map((p,i)=>`${i?'L':'M'} ${p.x} ${p.y}`).join(' '),
@@ -507,7 +513,9 @@ function mount(root=document, options={}) {
   }
   function point(event){
     const m=svg.getScreenCTM();if(!m)return null;
-    return new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse());
+    const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse());
+    const art=options.art?.(view)||window.FREEHAND_ART.get(view);
+    return art.waist?new DOMPoint(...window.REFERENCE_WAIST.inverse(art.waist,p.x,p.y)):p;
   }
   const exceedsTapSlop=(event,start)=>Math.hypot(event.clientX-start.x,event.clientY-start.y)>10;
   // Once movement exceeds the tap slop, returning to the origin is not a tap.

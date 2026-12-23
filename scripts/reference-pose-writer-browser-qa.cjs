@@ -71,8 +71,8 @@ async function validateShoulderUI(browser,width,url){
     }
     assert(await g.evaluate((g,view)=>{
       const actual=g.querySelector(':scope > path').getAttribute('d'),clipped=g.querySelector('#tap-body-clip path').getAttribute('d');
-      const art=REFERENCE_POSE_V2[view];
-      return clipped===art.outline&&actual===(art.displayOutline||art.outline);
+      const original=REFERENCE_POSE_V2[view],art=FREEHAND_ART.get(view,'reference-feet-v2');
+      return clipped===original.outline&&art.outline===original.outline&&actual===(art.renderOutline||original.displayOutline||original.outline);
     },view));
     for(const [x,y,key] of [[axis-104,316,screenLeft+':traps:outer'],[axis+23,246,screenRight+':jNeck:outer'],[axis,145,'C:head:whole']]){
      await select(p,x,y);await count(p,1);
