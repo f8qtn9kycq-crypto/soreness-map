@@ -221,7 +221,8 @@ function renderHistory(){
  $('history-list').innerHTML=S.entries.length?S.entries.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<article class="entry"><h3>${esc(e.date)} · ${e.strokes.length} ${t('count')}</h3>${e.workout?`<p>${esc(e.workout)}</p>`:''}${hasArt?`<button type="button" data-action="history-map" data-value="${esc(e.id)}" aria-expanded="false" aria-controls="hist-maps-${esc(e.id)}">${esc(historyMapLabel(false))}</button><div class="summary-surfaces" id="hist-maps-${esc(e.id)}" hidden></div>`:''}${projectionNote(e.strokes)}${e.strokes.map((s,i)=>`<p>${i+1}. ${esc(strokeLabel(s))} · ${s.severity}/10 ${s.note?' · '+esc(s.note):''}</p>${nearbyMarkup(s)}`).join('')}${readOnly?'':`<button data-action="delete-entry" data-value="${e.id}" type="button">${t('delete')}</button>`}</article>`).join(''):(draft.strokes.length?'':`<p>${t('empty')}</p>`);
  // Keep every observation visible in the list, while mounting one complete
  // historical entry's front/back pair at a time with its own fresh budget.
- if(S.historyMapId===null||(S.historyMapId&&!S.entries.some(e=>e.id===S.historyMapId)))S.historyMapId=S.entries.slice().sort((a,b)=>b.date.localeCompare(a.date))[0]?.id||null;
+ // Prefer the latest record date; for equal dates the last stored entry is newest.
+ if(S.historyMapId===null||(S.historyMapId&&!S.entries.some(e=>e.id===S.historyMapId)))S.historyMapId=S.entries.reduce((latest,e)=>!latest||e.date>=latest.date?e:latest,null)?.id||null;
  renderHistoryMaps();
  const old=mergedLegacy();$('legacy-history').innerHTML=old.length?old.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<article class="entry"><h3>${esc(e.date)}</h3>${e.workout?`<p>${esc(e.workout)}</p>`:''}${Object.entries(e.parts).map(([k,p])=>`<p>${esc(partLabel(k))} · ${p.s>0?p.s+'/10':t('unrated')}${p.n?' · '+esc(p.n):''}</p>`).join('')}</article>`).join(''):`<p>${t('empty')}</p>`;
 }

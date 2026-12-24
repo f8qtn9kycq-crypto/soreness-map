@@ -4,8 +4,50 @@ const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright'
 const url=new URL(process.env.APP_URL||'http://127.0.0.1:8770/');url.search='';
 const raw=page=>page.evaluate(()=>localStorage.getItem(FREEHAND_DATA.VERSIONED_STORAGE_KEY));
 const fixtures=['long-paths','dense-tiny-paths','three-back-strokes','outside-waist-arm','one-complex-entry'];
+async function sameDayHistory(browser){
+ const page=await browser.newPage({viewport:{width:375,height:844},acceptDownloads:true});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));const drawUrl=new URL(url.href);drawUrl.searchParams.set('record','draw');await page.goto(drawUrl.href);
+ const storageIdle=require('./qa-storage-idle.cjs');
+ const open=page.locator('#history-list [data-action=history-map][aria-expanded=true]');
+ const ids=()=>page.locator('#history-list [data-action=history-map]').evaluateAll(controls=>controls.map(c=>c.dataset.value));
+ async function save(date,y){
+  await page.locator('[data-tab=record]').click();
+  await page.locator('#entry-options-title').evaluate(e=>e.parentElement.open=true);
+  await page.locator('#date').fill(date);await storageIdle(page);
+  await page.locator('#point-alternative').evaluate(e=>e.open=true);
+  await page.locator('#point-x').fill('62');await page.locator('#point-y').fill(String(y));
+  await page.locator('#add-point').click();
+  if(await page.locator('#editor').isVisible())await page.locator('#close-editor').click();
+  await storageIdle(page);
+  await page.locator('#save').click();await storageIdle(page);
+  await page.waitForFunction(()=>!document.querySelector('#history').hidden);
+  assert.equal(await open.count(),1);return open.getAttribute('data-value');
+ }
+ const first=await save('2026-12-20',55);
+ const second=await save('2026-12-20',56);
+ assert.notEqual(first,second);assert.deepEqual(await ids(),[first,second],'stable list order remains unchanged for same-date saves');
+ const rawBefore=await raw(page);
+ await page.reload();await page.locator('[data-tab=history]').click();
+ assert.equal(await open.getAttribute('data-value'),second,'reload expands the last saved record on the latest date');
+ await page.locator('#history-list [data-action=history-map]').first().click();
+ assert.equal(await open.getAttribute('data-value'),first,'older same-day map is independently selectable');
+ assert.equal(await page.locator('#history-list svg.summary-map').count(),2);
+ assert.equal(await raw(page),rawBefore,'view selection does not mutate records');
+ const backdated=await save('2026-12-19',57);
+ assert(![first,second].includes(backdated),'an explicitly saved backdated record opens immediately');
+ const beforeReload=await raw(page);await page.reload();await page.locator('[data-tab=history]').click();
+ assert.equal(await open.getAttribute('data-value'),second,'maximum date takes precedence over save order');
+ assert.deepEqual(await ids(),[first,second,backdated],'text rows retain their original date-sort and stable tie order');
+ assert.equal(await raw(page),beforeReload);
+ await page.locator('#backup-options').evaluate(e=>e.open=true);
+ const dl=page.waitForEvent('download');await page.locator('#export-all').click();
+ const parsed=JSON.parse(fs.readFileSync(await (await dl).path(),'utf8'));
+ assert.deepEqual(parsed.drawEntries.map(e=>e.id),[first,second,backdated]);
+ assert.deepEqual(errors,[]);await page.close();
+}
 (async()=>{for(const engine of [chromium,webkit]){
  const browser=await engine.launch();try{
+ await sameDayHistory(browser);console.log(engine.name(),'two same-day UI saves/reload, older select and backdated max-date order, raw/backup PASS');
  for(const fixture of fixtures){
  const page=await browser.newPage({viewport:{width:375,height:844},acceptDownloads:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url.href);
@@ -28,16 +70,17 @@ const fixtures=['long-paths','dense-tiny-paths','three-back-strokes','outside-wa
  });
  assert.equal(initial.entries,seed.drawEntries.length);assert.equal(initial.rows,seed.drawEntries.reduce((n,e)=>n+e.strokes.length,0));assert.equal(initial.draftMarks,1);
  assert.equal(initial.mapPairs,1);
- // Real click on the oldest control; keyboard toggling and language change.
+ // Imported entries have equal dates, so their final stored order determines
+ // the initial expansion without changing the existing stable text list order.
  const controls=page.locator('#history-list [data-action=history-map]');
- const n=seed.drawEntries.length,last=controls.last();
- assert.equal(await controls.count(),n);
- if(n>1){await last.click();assert.equal(await last.getAttribute('aria-expanded'),'true');assert.equal(await controls.first().getAttribute('aria-expanded'),'false');}
- await last.focus();await last.press('Enter');assert.equal(await last.getAttribute('aria-expanded'),'false');
+ const n=seed.drawEntries.length,first=controls.first(),last=controls.last();
+ assert.equal(await controls.count(),n);assert.equal(await last.getAttribute('aria-expanded'),'true');
+ if(n>1){await first.click();assert.equal(await first.getAttribute('aria-expanded'),'true');assert.equal(await last.getAttribute('aria-expanded'),'false');}
+ await first.focus();await first.press('Enter');assert.equal(await first.getAttribute('aria-expanded'),'false');
  assert.equal(await page.locator('#history-list svg.summary-map').count(),0);
- await last.press('Enter');assert.equal(await last.getAttribute('aria-expanded'),'true');
- await page.locator('#language').click();assert.match(await last.innerText(),/Hide body map/);
- assert.equal(await last.getAttribute('aria-expanded'),'true');
+ await first.press('Enter');assert.equal(await first.getAttribute('aria-expanded'),'true');
+ await page.locator('#language').click();assert.match(await first.innerText(),/Hide body map/);
+ assert.equal(await first.getAttribute('aria-expanded'),'true');
  // Inspect every retained entry in the native engine; each entry gets a fresh
  // bounded pair, all normal marks remain visible, and no deferred map is mistaken for omission.
  const all=await page.evaluate(()=>{
