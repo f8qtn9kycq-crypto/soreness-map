@@ -24,7 +24,7 @@ function mount(root=document, options={}) {
     legs:['jFoot','kneeOuter','kneeInner','kneeBelow','jAnkle','ankleOuter','ankleInner','hipFlexor','gluteMax','gluteMed','hipSide','hipBackInner','quads','adductors','itBand','hamstrings','shin','calf','achilles']
   };
   let lang='zh', view='F', mode='area', pathList=[], drawingLayer, selectionLayer, outline, gesture=null;
-  let zoom=null, zoomOpen=false, recordedSelections=null;
+  let zoom=null, zoomOpen=false, recordedSelections=null, preparedMap=null;
   const zoomNames={zh:{open:'局部放大',close:'顯示全身',group:'放大部位',upper:'上半身',neck:'肩頸',chest:'胸部',back:'上背',ribs:'側肋',knee:'膝',ankle:'踝',feet:'足部',heel:'腳跟'},en:{open:'Zoom in',close:'Full body',group:'Zoom region',upper:'Upper body',neck:'Neck and shoulders',chest:'Chest',back:'Upper back',ribs:'side ribs',knee:'knee',ankle:'ankle',feet:'Feet',heel:'heel'}};
   const zoomFrames={F:{ribs:[240,450,215,220],knee:[260,1016,180,185],ankle:[276,1314,155,195],feet:[270,1380,165,145]},B:{heel:[1100,1304,155,195],feet:[1090,1380,165,145]}};
   const headBottom={F:222,B:207};
@@ -90,7 +90,8 @@ function mount(root=document, options={}) {
   window.addEventListener('resize',syncMarkWidth);
   function repaintSelection(restoreFocus=false){
     for(const {r,shape} of pathList) shape.setAttribute('aria-selected',String([...selected.values()].some(item=>key(item)===key(r))));
-    selectionLayer.replaceChildren(...(recordedSelections||[...selected.values()]).filter(r=>r.view===view&&r.mark).map(r=>{
+    const visible=(recordedSelections||[...selected.values()]).filter(r=>r.view===view).map(r=>preparedMap?{...r,mark:preparedMap.marks.get(r.strokeId)??null}:r);
+    selectionLayer.replaceChildren(...visible.filter(r=>r.mark).map(r=>{
       const mark=make('path',{class:'selected-mark',d:r.mark,'data-mark':selectionKey(r)});
       if(!options.outlineAreaMarks)return mark;
       const width=r.width? r.width*(options.art?.(view)||window.FREEHAND_ART.get(view)).box[2] : 8;
@@ -100,6 +101,10 @@ function mount(root=document, options={}) {
       return pair;
     }));
     syncMarkWidth();
+    const omitted=recordedSelections&&visible.some(r=>r.mark===null&&r.id!=='head');
+    let omissionNote=$('waist-omitted');
+    if(!omissionNote&&(omitted||svg.dataset.waistPaintOmitted==='true')){omissionNote=document.createElement('p');omissionNote.id=(options.prefix||'')+'waist-omitted';omissionNote.className='hint';omissionNote.setAttribute('role','status');svg.after(omissionNote);}
+    if(omissionNote){omissionNote.hidden=!(omitted||svg.dataset.waistPaintOmitted==='true');omissionNote.textContent=lang==='zh'?'部分圖上標記因顯示上限省略；文字清單與備份仍完整。':'Some map marks are omitted due to display limits. The list and backup remain complete.';}
     const root=$('selected'), items=[...selected.values()];
     root.replaceChildren();
     let list=root, disclosure;
@@ -188,8 +193,10 @@ function mount(root=document, options={}) {
     svg.dataset.mode=mode;svg.replaceChildren();pathList=[];
     const defs=make('defs'), bodyClip=make('clipPath',{id:(options.prefix||'')+'body-clip'});
     outline=make('path',{d:art.outline});
-    bodyClip.append(outline);defs.append(bodyClip);svg.append(defs);
-    svg.append(make('path',{d:art.displayOutline||art.outline,fill:'#fcebdc',stroke:'#72594c','stroke-width':3}));
+    bodyClip.append(outline);defs.append(bodyClip);
+    const displayClip=make('clipPath',{id:(options.prefix||'')+'display-clip'});
+    displayClip.append(make('path',{d:art.renderClip||art.outline}));defs.append(displayClip);svg.append(defs);
+    svg.append(make('path',{d:art.renderOutline||art.displayOutline||art.outline,fill:'#fcebdc',stroke:'#72594c','stroke-width':3}));
     const areas=make('g',{'clip-path':'url(#'+(options.prefix||'')+'body-clip)',class:'on-body'});svg.append(areas);
     // Surface-location shapes are broad landmarks, not individual muscle paths.
     // Coordinates are authored in the unchanged front/back artwork. Mirroring
@@ -344,9 +351,10 @@ function mount(root=document, options={}) {
     const decoration=make('g',{class:'on-body'});
     decoration.innerHTML=art.decoration;
     svg.append(decoration);
-    selectionLayer=make('g',{'clip-path':'url(#'+(options.prefix||'')+'body-clip)',class:'on-body'});
-    drawingLayer=make('g',{'clip-path':'url(#'+(options.prefix||'')+'body-clip)',class:'on-body'});
+    selectionLayer=make('g',{'clip-path':'url(#'+(options.prefix||'')+'display-clip)',class:'on-body'});
+    drawingLayer=make('g',{'clip-path':'url(#'+(options.prefix||'')+'display-clip)',class:'on-body'});
     svg.append(selectionLayer,drawingLayer);
+    preparedMap=options.prepareMap?.(view)||null;
     repaintStrokes();repaintSelection();
     const opts=new Map();
     for(const {r} of pathList){
@@ -358,7 +366,7 @@ function mount(root=document, options={}) {
     $('candidates').hidden=true;
   }
   function repaintStrokes(){
-    if(options.paint){drawingLayer.innerHTML=options.paint(view);drawingLayer.querySelectorAll('.paint').forEach(p=>p.classList.add('recorded-freehand'));return;}
+    if(preparedMap||options.paint){drawingLayer.innerHTML=preparedMap?preparedMap.paint:options.paint(view);const omitted=drawingLayer.querySelector('.waist-map-omitted');svg.dataset.waistPaintOmitted=String(!!omitted);omitted?.remove();drawingLayer.querySelectorAll('.paint').forEach(p=>p.classList.add('recorded-freehand'));return;}
     const lines=[...strokes[view], ...(gesture?.points ? [gesture.points]:[])];
     drawingLayer.replaceChildren(...lines.map(points=>make('path',{
       d:points.length===1?`M ${points[0].x} ${points[0].y} l .1 0`:points.map((p,i)=>`${i?'L':'M'} ${p.x} ${p.y}`).join(' '),
@@ -507,7 +515,9 @@ function mount(root=document, options={}) {
   }
   function point(event){
     const m=svg.getScreenCTM();if(!m)return null;
-    return new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse());
+    const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse());
+    const art=options.art?.(view)||window.FREEHAND_ART.get(view);
+    return art.waist?new DOMPoint(...window.REFERENCE_WAIST.inverse(art.waist,p.x,p.y)):p;
   }
   const exceedsTapSlop=(event,start)=>Math.hypot(event.clientX-start.x,event.clientY-start.y)>10;
   // Once movement exceeds the tap slop, returning to the origin is not a tap.

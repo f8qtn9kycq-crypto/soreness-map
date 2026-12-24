@@ -52,3 +52,4 @@ body:has(#tap-candidates.cue-docked:not([hidden])) #tap-head-notice.cue-docked{v
 }
 
 .reader-note{white-space:pre-wrap;overflow-wrap:anywhere}
+.waist-map-omitted,.waist-area-omitted{fill:var(--ink);pointer-events:none}

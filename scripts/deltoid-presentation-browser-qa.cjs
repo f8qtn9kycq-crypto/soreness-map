@@ -62,7 +62,7 @@ async function run(page,view,f,theme,baseline,artifact){
    }
    throw new Error('Missing screen-left shoulder cap');
   }
-  return {joinAngle:baseline?null:leftCapJoin(shown.getAttribute('d')),original,clip:clip.getAttribute('d'),display:shown.getAttribute('d'),legacyUntouched:!FREEHAND_ART.get(view,'legacy').displayOutline&&!FREEHAND_ART.get(view).displayOutline,geom:[geometry(-1),geometry(1)]};
+  return {joinAngle:baseline?null:leftCapJoin(shown.getAttribute('d')),original,clip:clip.getAttribute('d'),display:shown.getAttribute('d'),renderClip:FREEHAND_ART.get(view,'reference-feet-v2').renderClip||original,legacyUntouched:!FREEHAND_ART.get(view,'legacy').displayOutline&&!FREEHAND_ART.get(view).displayOutline,geom:[geometry(-1),geometry(1)]};
  },[view,f,Boolean(baseline)]);
  assert.equal(crypto.createHash('sha256').update(render.original).digest('hex'),originals[view]);
  assert.equal(render.clip,render.original);assert(render.legacyUntouched);
@@ -98,7 +98,7 @@ async function run(page,view,f,theme,baseline,artifact){
  await page.locator('[data-tab=history]').click();
  const summary=page.locator('#summary-current [data-summary-view='+view+']');
  assert.equal(await summary.locator('.outline').getAttribute('d'),render.display);
- assert.equal(await summary.locator('clipPath path').getAttribute('d'),render.original);
+ assert.equal(await summary.locator('clipPath path').getAttribute('d'),render.renderClip);
  return {markers,geom:render.geom};
 }
 (async()=>{const baseline=process.env.BASELINE_DIR,artifacts=process.env.ARTIFACT_DIR;let n=0;
