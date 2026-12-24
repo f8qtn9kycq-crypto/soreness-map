@@ -260,7 +260,52 @@
     }
     return false;
   }
-  function createVersionedStore(storage,{allowV2Write=false}={}) {
+  const validUpperPose=item=>!containsUpper(item)||item.strokes.filter(s=>UPPER_AREAS.has(s.area?.key)).every(s=>s.pose==='reference-feet-v2'&&s.view==='F');
+  function upperInputAllowed(method,value){
+    if(method==='saveDraft'||method==='saveEntry')return validUpperPose(value);
+    if(method==='importBackup'){
+      const data=parseBackup(record(value)&&!own(value,'v')&&own(value,'drawEntries')?{v:2,...value}:value);
+      return validUpperPose(data.drawDraft)&&data.drawEntries.every(validUpperPose);
+    }
+    return true;
+  }
+  function uniqueUpperShadow(raws,data){
+    if(data.blocked.length)return true;
+    const logicalDrafts=new Set([data.draft,...data.entries].map(item=>JSON.stringify(validateDraft(item))));
+    const logicalEntries=new Set(data.entries.map(item=>JSON.stringify(validateEntry(item))));
+    if(!validUpperPose(data.draft)||!data.entries.every(validUpperPose))return true;
+    try{
+      for(const raw of raws){
+        if(!rawContainsUpper(raw))continue;
+        const value=JSON.parse(raw);
+        for(const draft of [value.draft,value.drawDraft]){
+          if(containsUpper(draft)&&(!validUpperPose(draft)||!logicalDrafts.has(JSON.stringify(validateDraft(draft)))))return true;
+        }
+        for(const entry of (value.drawEntries||[])){
+          if(containsUpper(entry)&&(!validUpperPose(entry)||!logicalEntries.has(JSON.stringify(validateEntry(entry)))))return true;
+        }
+      }
+      return false;
+    }catch{return true;}
+  }
+  // A valid, already-visible upper draft can be imported into the main slot.
+  // An intentional edit/clear then writes the matching revision draft slot.
+  // Do not turn that previously visible copy into a newly hidden recovery
+  // record on the next load. Only reconcile upper draft slots after the
+  // pre-mutation unique-shadow guard passed; frozen/live legacy strings are
+  // never changed. Non-upper payloads follow the original codec unchanged.
+  function reconcileSupersededUpperDraft(values,inner) {
+    const next=inner.load();
+    const rawMain=values.get(KEYS.entries),rawDraft=values.get(KEYS.draft);
+    const main=rawMain===null?null:JSON.parse(rawMain);
+    const draft=rawDraft===null?null:JSON.parse(rawDraft);
+    if(containsUpper(main?.drawDraft)&&JSON.stringify(validateDraft(main.drawDraft))!==JSON.stringify(next.draft)){
+      values.set(KEYS.entries,JSON.stringify({...main,drawDraft:next.draft}));
+    }
+    if(containsUpper(draft?.draft)&&draft.revision!==(main?.revision??0))values.set(KEYS.draft,null);
+  }
+  function createVersionedStore(storage,{allowV2Write=false,allowUpperWrite=false}={}) {
+    const upperEnabled=allowV2Write===true&&allowUpperWrite===true;
     const keys = [KEYS.entries,KEYS.draft];
     const validRaw = value => Array.isArray(value) && value.length === 2 && value.every(raw => raw === null || typeof raw === 'string');
     function readRaw() { return keys.map(key => storage.getItem(key)); }
@@ -280,8 +325,13 @@
       // A stale writer must not treat all pre-cutover states as the same null.
       const observation=original!==null?original:legacy.some(raw=>raw!==null)?JSON.stringify(legacy):null;
       // Deduplicate identical strings for this transaction only; never cache raw records across loads.
-      const upperReadOnly=[...new Set([...legacy,...saved.legacy,...saved.active])].some(rawContainsUpper);
-      return {original,observation,saved,conflict,values,inner,upperReadOnly,legacy};
+      const rawSources=[...new Set([...legacy,...saved.legacy,...saved.active])],hasUpper=rawSources.some(rawContainsUpper);
+      // An upper value in the pre-cutover raw slots is anomalous: no
+      // supported prior writer could create it. Keep it recovery-only even
+      // if a visible active copy matches, so ordinary edits never strand it.
+      const legacyUpper=[...new Set([...legacy,...saved.legacy])].some(rawContainsUpper);
+      const upperReadOnly=hasUpper&&(!upperEnabled||legacyUpper||uniqueUpperShadow(rawSources,inner.load()));
+      return {original,observation,saved,conflict,values,inner,upperReadOnly,hasUpper,legacy};
     }
     function load() {
       try {
@@ -297,8 +347,8 @@
     }
     function mutate(method,value,writeSnapshot) {
       try {
-        const {original,observation,saved,conflict,values,inner,upperReadOnly} = transaction();
-        if(upperReadOnly||introducesUpper(method,value))fail(UPPER_READER_ONLY_MESSAGE);
+        const {original,observation,saved,conflict,values,inner,upperReadOnly,hasUpper,legacy} = transaction();
+        if(upperReadOnly||(!upperEnabled&&introducesUpper(method,value))||(upperEnabled&&!upperInputAllowed(method,value)))fail(UPPER_READER_ONLY_MESSAGE);
         // Writer callers supply the exact observed state; null means empty pre-cutover storage.
         // Compare inside the lock, before touching either a draft or an entry.
         if(allowV2Write&&(writeSnapshot===undefined||writeSnapshot!==observation))fail('STALE_WRITE_SNAPSHOT');
@@ -309,6 +359,13 @@
         if(!allowV2Write&&(hasReadOnlyV2(data)||introducesV2(method,value)))fail(READER_ONLY_MESSAGE);
         const result = inner[method](value);
         if (!result.ok) return result;
+        // In active mode, guard both before and after the proposed write. A
+        // surviving distinct frozen/live legacy upper value must not become
+        // newly hidden by an otherwise legitimate edit; refuse atomically.
+        if(upperEnabled&&(hasUpper||keys.some(key=>rawContainsUpper(values.get(key))))){
+          reconcileSupersededUpperDraft(values,inner);
+          if(uniqueUpperShadow([...legacy,...saved.legacy,...keys.map(key=>values.get(key))],inner.load()))fail(UPPER_READER_ONLY_MESSAGE);
+        }
         const active = keys.map(key => values.get(key));
         if (sameRaw(saved.active,active)) return allowV2Write?{...result,writeSnapshot:observation}:result;
         const payload = JSON.stringify({v:3,legacy:saved.legacy,active});
@@ -326,8 +383,8 @@
       return makeBackup(data.importedLegacy,data.entries,data.draft);
     }
     function upperRawRecovery(){
-      const {original,legacy,upperReadOnly}=transaction();
-      if(!upperReadOnly||storage.getItem(VERSIONED_STORAGE_KEY)!==original||!sameRaw(legacy,readRaw()))fail('Recovery snapshot unavailable.');
+      const {original,legacy,hasUpper}=transaction();
+      if(!hasUpper||storage.getItem(VERSIONED_STORAGE_KEY)!==original||!sameRaw(legacy,readRaw()))fail('Recovery snapshot unavailable.');
       // Recovery-only, not a normal import file. Retain every exact stored string.
       return {kind:'soreness-upper-recovery-raw',values:{[VERSIONED_STORAGE_KEY]:original,...Object.fromEntries(keys.map((key,i)=>[key,legacy[i]]))}};
     }
