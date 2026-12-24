@@ -39,8 +39,11 @@
   // Optional numeric area marks share the existing v2 stroke contract.
   // No imported SVG/HTML is accepted. Absent metadata preserves old records.
   const AREA_IDS = new Set([...PARTS.map(p=>p.split('.')[0]),'head','neckBase','sternum','lateralRibs','gaohuang','backWaistSide','backWaistMiddle','hipSide','hipBackInner','kneeOuter','kneeInner','kneeBelow','ankleOuter','ankleInner']);
+  const UPPER_AREAS=new Set(['F:R:chest:upper','F:L:chest:upper']);
+  const containsUpper=entry=>Array.isArray(entry?.strokes)&&entry.strokes.some(s=>UPPER_AREAS.has(s?.area?.key));
   function validateArea(area,view) {
     if(!record(area)||typeof area.key!=='string'||!Array.isArray(area.label)||area.label.length!==2||area.label.some(s=>typeof s!=='string'||!s.trim()||s.length>120))fail('點選區域格式不正確。');
+    if(view==='F'&&UPPER_AREAS.has(area.key))return {key:area.key,label:[...area.label]};
     const [v,side,id,zone,lane,...rest]=area.key.split(':');
     if(v!==view||!['F','B'].includes(v)||!['R','L','C'].includes(side)||!AREA_IDS.has(id)||!['whole','inner','center','outer'].includes(zone)||rest.length||(lane!==undefined&&!['inner','center','outer'].includes(lane))||((side==='C')!==['head','neckBase','sternum'].includes(id)))fail('點選區域格式不正確。');
     return {key:area.key,label:[...area.label]};
@@ -231,7 +234,22 @@
   const VERSIONED_STORAGE_KEY = 'bodymap.draw.v3';
   // Keep both v2 values untouched. They are also the exact cutover snapshot: the
   // old app can modify its draft without changing the v2 main revision.
-  const READER_ONLY_MESSAGE='V2_POSE_READ_ONLY';
+  const READER_ONLY_MESSAGE='V2_POSE_READ_ONLY',UPPER_READER_ONLY_MESSAGE='UPPER_CHEST_READ_ONLY';
+  // Check known record slots, including revision-hidden drafts and the frozen
+  // legacy copy. A hidden upper record must never be overwritten by this reader.
+  function rawContainsUpper(raw){
+    if(raw===null)return false;
+    try{const value=JSON.parse(raw);
+    return containsUpper(value?.draft)||containsUpper(value?.drawDraft)||(Array.isArray(value?.drawEntries)&&value.drawEntries.some(containsUpper));}catch{return false;}
+  }
+  function introducesUpper(method,value){
+    if(method==='saveDraft'||method==='saveEntry')return containsUpper(value);
+    if(method==='importBackup'){
+      const data=parseBackup(record(value)&&!own(value,'v')&&own(value,'drawEntries')?{v:2,...value}:value);
+      return containsUpper(data.drawDraft)||data.drawEntries.some(containsUpper);
+    }
+    return false;
+  }
   const containsV2 = entry => entry?.strokes?.some(s=>s.pose==='reference-feet-v2') === true;
   const hasReadOnlyV2 = value => containsV2(value?.draft)||value?.entries?.some(containsV2)===true;
   function introducesV2(method,value){
@@ -261,22 +279,26 @@
       // Before the first v3 envelope, the editor rendered the legacy keys.
       // A stale writer must not treat all pre-cutover states as the same null.
       const observation=original!==null?original:legacy.some(raw=>raw!==null)?JSON.stringify(legacy):null;
-      return {original,observation,saved,conflict,values,inner};
+      // Deduplicate identical strings for this transaction only; never cache raw records across loads.
+      const upperReadOnly=[...new Set([...legacy,...saved.legacy,...saved.active])].some(rawContainsUpper);
+      return {original,observation,saved,conflict,values,inner,upperReadOnly,legacy};
     }
     function load() {
       try {
-        const {observation,conflict,inner} = transaction();
+        const {observation,conflict,inner,upperReadOnly} = transaction();
         const read = inner.load();
         const data = allowV2Write ? {...read,writeSnapshot:observation}
           : hasReadOnlyV2(read)?{...read,readOnlyV2:true}:read;
-        return conflict ? {...data,blocked:[...data.blocked,VERSIONED_STORAGE_KEY],legacyConflict:true} : data;
+        const result=upperReadOnly?{...data,readOnlyUpper:true}:data;
+        return conflict ? {...result,blocked:[...result.blocked,VERSIONED_STORAGE_KEY],legacyConflict:true} : result;
       } catch (_) {
         return {entries:[],draft:emptyDraft(),importedLegacy:[],blocked:[VERSIONED_STORAGE_KEY]};
       }
     }
     function mutate(method,value,writeSnapshot) {
       try {
-        const {original,observation,saved,conflict,values,inner} = transaction();
+        const {original,observation,saved,conflict,values,inner,upperReadOnly} = transaction();
+        if(upperReadOnly||introducesUpper(method,value))fail(UPPER_READER_ONLY_MESSAGE);
         // Writer callers supply the exact observed state; null means empty pre-cutover storage.
         // Compare inside the lock, before touching either a draft or an entry.
         if(allowV2Write&&(writeSnapshot===undefined||writeSnapshot!==observation))fail('STALE_WRITE_SNAPSHOT');
@@ -303,7 +325,13 @@
       if (data.blocked.length || !sameRaw(raw,readRaw())) fail('無法安全備份舊版儲存資料。');
       return makeBackup(data.importedLegacy,data.entries,data.draft);
     }
-    return Object.freeze({load,legacyBackup,...Object.fromEntries(['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,(value,snapshot)=>mutate(method,value,snapshot)]))});
+    function upperRawRecovery(){
+      const {original,legacy,upperReadOnly}=transaction();
+      if(!upperReadOnly||storage.getItem(VERSIONED_STORAGE_KEY)!==original||!sameRaw(legacy,readRaw()))fail('Recovery snapshot unavailable.');
+      // Recovery-only, not a normal import file. Retain every exact stored string.
+      return {kind:'soreness-upper-recovery-raw',values:{[VERSIONED_STORAGE_KEY]:original,...Object.fromEntries(keys.map((key,i)=>[key,legacy[i]]))}};
+    }
+    return Object.freeze({load,legacyBackup,upperRawRecovery,...Object.fromEntries(['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,(value,snapshot)=>mutate(method,value,snapshot)]))});
   }
   const STORAGE_LOCK_NAME = 'bodymap.draw.v3-write';
   function createLockedVersionedStore(storage,locks,options) {
@@ -324,7 +352,7 @@
         return {ok:false,error:'無法取得安全儲存鎖或保留變更；請下載備份再重試。'};
       }
     }
-    return Object.freeze({load:local.load,legacyBackup:local.legacyBackup,...Object.fromEntries(
+    return Object.freeze({load:local.load,legacyBackup:local.legacyBackup,upperRawRecovery:local.upperRawRecovery,...Object.fromEntries(
       ['saveDraft','saveEntry','importBackup','deleteEntry'].map(method=>[method,(value,snapshot)=>mutate(method,value,snapshot)])
     )});
   }
@@ -356,5 +384,5 @@
       ...Object.fromEntries(methods.map(method=>[method,value=>queue(method,value)]))
     });
   }
-  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore,createVersionedStore,createLockedVersionedStore,VERSIONED_STORAGE_KEY,STORAGE_LOCK_NAME,READER_ONLY_MESSAGE,createPoseWriteSession});
+  return Object.freeze({KEYS,PARTS,VIEWS,validateLocation,validDate,emptyDraft,validateDraft,validateEntry,parseBackup,mergeEntries,makeBackup,csv,trend,createStore,createVersionedStore,createLockedVersionedStore,VERSIONED_STORAGE_KEY,STORAGE_LOCK_NAME,READER_ONLY_MESSAGE,UPPER_READER_ONLY_MESSAGE,containsUpper,createPoseWriteSession});
 });
