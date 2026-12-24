@@ -23,7 +23,7 @@ const arm=async p=>p.route('**/assets/freehand-app.js',r=>r.fulfill({body:src,co
 const date='2026-12-23',stroke={id:'s',view:'F',artVersion:'surface-v1',points:[[.42,.25],[.44,.26]],width:.013,severity:4,part:null,note:'synthetic',pose:'reference-feet-v2',area:{key:'F:R:chest:upper',label:['右上胸','Right upper chest']}};
 const base={date,workout:'synthetic'},d={...base,strokes:[stroke]},empty=D.emptyDraft(date);
 const ordinary={...base,workout:'ordinary exact',strokes:[{id:'normal',view:'F',artVersion:'surface-v1',points:[[.4,.4]],width:.01,severity:4,part:null,note:''}]};
-const mkMain=(draft,revision=1)=>JSON.stringify({v:2,revision,drawEntries:[],importedLegacy:[],drawDraft:draft});
+const mkMain=(draft,revision=1,entries=[])=>JSON.stringify({v:2,revision,drawEntries:entries,importedLegacy:[],drawDraft:draft});
 const mkDraft=(draft,revision=1)=>JSON.stringify({v:2,revision,draft});
 const hidden=()=>JSON.stringify({v:3,legacy:[null,null],active:[mkMain(empty,2),mkDraft(d)]});
 const legacyDuplicate=()=>[mkMain(d),mkDraft(d)];
@@ -34,6 +34,18 @@ const snapshot=p=>p.locator('#tap-map').evaluate(svg=>({
  zones:Object.fromEntries([...svg.querySelectorAll('path[data-zone]')].map(el=>[el.dataset.zone,el.getAttribute('d')])),
  rest:[...svg.querySelectorAll('path:not([data-zone])')].map(el=>el.getAttribute('d'))
 }));
+// Compare the union of old/new chest hit coverage, and preserve exact lane
+// membership below the upper seam. Sample both mirrored sides including the
+// former lateral hole, rather than only the six center-of-zone controls.
+const chestCoverage=p=>p.locator('#tap-map').evaluate(svg=>{
+ const body=svg.querySelector('#tap-body-clip path'),chest=[...svg.querySelectorAll('path[data-zone*=":chest:"]')],out=[];
+ for(let x=195.35;x<=309;x+=1)for(let y=335.35;y<=440;y+=1)for(const px of [x,640-x]){
+  const p=new DOMPoint(px,y);if(!body.isPointInFill(p))continue;
+  const ids=chest.filter(q=>q.isPointInFill(p)).map(q=>q.dataset.zone).sort();
+  out.push([px,y,ids.length>0,y>368?ids:null]);
+ }
+ return out;
+});
 const tap=async(p,x,y)=>{const svg=p.locator('#tap-map');await svg.scrollIntoViewIfNeeded();const q=await svg.evaluate((g,xy)=>{const a=new DOMPoint(...xy).matrixTransform(g.getScreenCTM());return [a.x,a.y]},[x,y]);await p.touchscreen.tap(...q);await idle(p);};
 async function geometry(b){
  const ctx=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
@@ -51,8 +63,31 @@ async function geometry(b){
   assert.deepEqual(changed,expected,'only six chest polygons cropped by the new zone');
   assert.deepEqual(added,view==='F'?['F:L:chest:upper','F:R:chest:upper']:[]);
   counts[view]={old:Object.keys(old.zones).length,changed:changed.length,added:added.length};
+  if(view==='F'){
+   const baseline=await chestCoverage(pinned);
+   assert(baseline.length>20000,'nonempty mirrored chest-region sweep');
+   assert.deepEqual(await chestCoverage(inactive),baseline,'inactive prior chest coverage');
+   assert.deepEqual(await chestCoverage(active),baseline,'upper split restores former lateral coverage and preserves lower lanes');
+  }
  }
- await active.locator('#tap-views [data-view=F]').click();await active.locator('#tap-map-zoom').click();await active.locator('[data-zoom-slice=chest]').click();
+ await active.locator('#tap-views [data-view=F]').click();
+ // The reported lateral point and mirror must resolve to upper chest directly
+ // or present it as an explicit choice when a shoulder overlap is real.
+ for(const mode of ['full','zoom']){
+  if(mode==='zoom'){await active.locator('#tap-map-zoom').click();await active.locator('[data-zoom-slice=chest]').click();}
+  for(const side of ['R','L']){
+   await tap(active,side==='R'?214:426,350);
+   const chooser=active.locator('#tap-candidates');
+   if(await chooser.isVisible()){
+    const upperChoice=chooser.getByRole('button',{name:/上胸|upper chest/i});
+    assert.equal(await upperChoice.count(),1,'former lateral point offers upper chest');
+    await upperChoice.click();await idle(active);
+   }
+   const selected=await active.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage,{allowV2Write:true,allowUpperWrite:true}).load().draft.strokes.at(-1));
+   assert.equal(selected?.area?.key,'F:'+side+':chest:upper',mode+' lateral point resolves to upper chest');
+   await active.locator('#clear').click();await idle(active);
+  }
+ }
  for(const side of ['R','L'])for(const [zone,x] of [['outer',228],['center',258],['inner',286]]){
   await tap(active,side==='R'?x:640-x,391);
   const stroke=await active.evaluate(()=>FREEHAND_DATA.createVersionedStore(localStorage,{allowV2Write:true,allowUpperWrite:true}).load().draft.strokes.at(-1));
@@ -104,6 +139,57 @@ async function geometry(b){
   const seen=await raw(p),backup=await download(p,'#export-upper-raw-recovery');assert.equal(backup.values[D.VERSIONED_STORAGE_KEY],envelope);assert.equal(backup.values[D.KEYS.entries],legacy[0]);assert.equal(backup.values[D.KEYS.draft],legacy[1]);assert.deepEqual(await raw(p),seen);
   console.log('PASS',engine.name(),lang,mode,'guard + exact recovery');count++;await c.close();
  }
+ // The saved entry is a canonical duplicate of a hidden (not visible) draft.
+ // Only deletion is blocked. Both active raw slots and both locale warnings
+ // are exercised in fresh synthetic browser contexts at 390px.
+ const entry={...d,id:'entry'},other={...ordinary,id:'other'};
+ for(const lang of ['zh','en'])for(const mode of ['hidden-shadow-duplicate','hidden-main-duplicate']){
+  const c=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,acceptDownloads:true});
+  try{
+   const legacy=[mkMain(ordinary),mkDraft(ordinary)],entries=[entry,other];
+   const active=mode==='hidden-shadow-duplicate'?[mkMain(ordinary,2,entries),mkDraft(d,1)]:[mkMain(d,2,entries),mkDraft(ordinary,2)];
+   const envelope=JSON.stringify({v:3,legacy,active});
+   await c.addInitScript(({keys,legacy,envelope,lang})=>{localStorage.setItem(keys[0],envelope);localStorage.setItem(keys[1],legacy[0]);localStorage.setItem(keys[2],legacy[1]);localStorage.setItem('bodymap.lang',JSON.stringify(lang));},{keys:[D.VERSIONED_STORAGE_KEY,D.KEYS.entries,D.KEYS.draft],legacy,envelope,lang});
+   const p=await c.newPage();await arm(p);await p.goto(url);
+   assert.equal(await p.locator('#record').evaluate(e=>e.inert),false,'normal editor is not globally disabled');
+   assert.equal(await p.locator('#import-file').evaluate(e=>e.disabled),false);
+   const warn=p.locator('#storage-warning');
+   assert(await warn.isVisible());
+   assert.match(await warn.innerText(),lang==='zh'?/未顯示的上胸草稿.*暫停刪除紀錄/:/hidden upper-chest draft.*deletion is paused/i);
+   await p.locator('[data-tab=history]').click();
+   assert.equal(await p.locator('#history-list .entry').count(),2);
+   assert.equal(await p.locator('[data-action=delete-entry]').count(),0,'no misleading delete control on alternate history rendering');
+   assert(await p.locator('#upper-raw-recovery').isVisible());
+   const before=await raw(p),backup=await download(p,'#export-upper-raw-recovery');
+   assert.equal(backup.kind,'soreness-upper-recovery-raw');
+   assert.deepEqual(backup.values,{[D.VERSIONED_STORAGE_KEY]:envelope,[D.KEYS.entries]:legacy[0],[D.KEYS.draft]:legacy[1]});
+   const blocked=await p.evaluate(async()=>{
+    const st=FREEHAND_DATA.createLockedVersionedStore(localStorage,navigator.locks,{allowV2Write:true,allowUpperWrite:true});
+    const snap=st.load().writeSnapshot;
+    return Promise.all([st.deleteEntry('entry',snap),st.deleteEntry('other',snap)]);
+   });
+   assert.deepEqual(blocked,Array(2).fill({ok:false,error:D.UPPER_READER_ONLY_MESSAGE}));
+   assert.deepEqual(await raw(p),before);
+   console.log('PASS',engine.name(),lang,mode,'targeted deletion warning, exact raw export and guarded locked deletes');count++;
+  }finally{await c.close();}
+ }
+ {
+  const c=await b.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+  try{
+   const envelope=JSON.stringify({v:3,legacy:[null,null],active:[mkMain(empty,1,[entry]),null]});
+   await c.addInitScript(({key,envelope})=>localStorage.setItem(key,envelope),{key:D.VERSIONED_STORAGE_KEY,envelope});
+   const p=await c.newPage();await arm(p);await p.goto(url);
+   await p.locator('[data-tab=history]').click();
+   assert.equal(await p.locator('#history-list .entry').count(),1);
+   assert.equal(await p.locator('#upper-raw-recovery').isVisible(),false);
+   p.once('dialog',dialog=>dialog.accept());
+   await p.locator('[data-action=delete-entry]').click();await idle(p);
+   await p.waitForFunction(()=>FREEHAND_DATA.createVersionedStore(localStorage,{allowV2Write:true,allowUpperWrite:true}).load().entries.length===0);
+   assert.equal(await p.locator('#history-list .entry').count(),0);
+   assert.equal(await p.locator('#storage-warning').isVisible(),false);
+   console.log('PASS',engine.name(),'unambiguous upper saved-entry deletion works in UI');count++;
+  }finally{await c.close();}
+ }
  const c=await b.newContext({viewport:{width:390,height:844},acceptDownloads:true}),p=await c.newPage();await arm(p);await p.goto(url);await p.locator('[data-tab=history]').click();
  await p.locator('#import-file').setInputFiles({name:'synthetic-upper.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(D.makeBackup([],[],d)))});
  await p.waitForFunction(()=>FREEHAND_DATA.createVersionedStore(localStorage,{allowV2Write:true,allowUpperWrite:true}).load().draft.strokes.length===1);
@@ -115,5 +201,5 @@ async function geometry(b){
  const clearRaw=await raw(p);assert(!clearRaw[0].includes('chest:upper'));await c.close();
  console.log('PASS',engine.name(),'active UI import/edit/clear no new hidden upper');count++;
  }finally{await b.close();}}
- console.log('historical writer preflight',count,'/16',JSON.stringify(pins));assert.equal(count,16);
+ console.log('historical writer preflight',count,'/26',JSON.stringify(pins));assert.equal(count,26);
 })().catch(e=>{console.error(e);process.exit(1)});

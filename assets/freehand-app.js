@@ -94,11 +94,12 @@ const recoveryCopy={
  en:{title:'An older tab changed records; saving is paused',help:'Download the backups that can be read before closing the old tab. Do not clear site data.',current:'Download current-format backup',previous:'Download older-tab backup',unreadable:'Some data could not be fully read. No backup was created. Original data is unchanged; do not clear site data.'}
 };
 function readerOnlyText(){return S.lang==='zh'?'新版人體圖紀錄目前只能查看及下載備份；不能新增、編輯、刪除或匯入。':'New body-map records are read-only for now. You can view and back up, but not add, edit, delete or import.';}
+function upperDeleteReadOnlyText(){return S.lang==='zh'?'偵測到未顯示的上胸草稿，已暫停刪除紀錄以保留原始資料。請先下載原始復原備份，不要清除網站資料。':'A hidden upper-chest draft was detected. Record deletion is paused to preserve the original data. Download the raw recovery file and do not clear site data.';}
 function renderWarnings(){
  const l=store.load(),c=recoveryCopy[S.lang];
  if(syncUpperRecovery(l)){renderRecord();if(S.tab==='history')renderHistory();if(S.tab==='trend')renderTrend();}
  const readOnly=l.readOnlyV2===true||l.readOnlyUpper===true||upperWasReadOnly||writerConflict;
- $('upper-raw-recovery').hidden=!l.readOnlyUpper;
+ $('upper-raw-recovery').hidden=!l.readOnlyUpper&&!l.upperDeleteReadOnly;
  $('upper-raw-recovery-text').textContent=S.lang==='zh'?'原始復原備份可能包含未顯示的紀錄、備註、訓練文字及已刪除的舊版紀錄。僅供復原，不是匯入檔；請妥善保管，分享前先檢查，不要刪除網站資料。':'The raw recovery file may contain hidden records, notes, workout text and previously deleted legacy records. For recovery only, not import. Keep it private, check before sharing, and do not clear site data.';
  $('export-upper-raw-recovery').textContent=S.lang==='zh'?'下載原始復原備份':'Download raw recovery file';
  $('v2-draft-recovery').hidden=!v2RecoveryDraft;
@@ -106,11 +107,11 @@ function renderWarnings(){
  $('export-v2-draft-recovery').textContent=S.lang==='zh'?'下載此分頁原草稿':'Download this tab’s previous draft';
  $('record').inert=readOnly||recordWrite;
  $('editor').inert=readOnly||recordWrite;
- $('history').querySelectorAll('[data-action=resume],[data-action=delete-entry],[data-summary-stroke]').forEach(el=>{el.inert=readOnly;});
+ $('history').querySelectorAll('[data-action=resume],[data-action=delete-entry],[data-summary-stroke]').forEach(el=>{el.inert=readOnly||(l.upperDeleteReadOnly===true&&el.dataset.action==='delete-entry');});
  $('import-file').disabled=readOnly;
  const missingPoseArtwork=!hasPoseArtwork&&(l.readOnlyV2===true||writerBuildEnabled);
- $('storage-warning').hidden=!readOnly&&!missingPoseArtwork&&!l.blocked.length&&!S.legacyInvalid;
- $('storage-warning').textContent=[l.readOnlyUpper||upperWasReadOnly?upperReadOnlyText():writerConflict?writerConflictText():readOnly?readerOnlyText():null,missingPoseArtwork?(l.readOnlyV2?(S.lang==='zh'?'新版人體圖未載入，紀錄文字和備份仍可使用。':'New artwork is unavailable. Record text and backups are still available.'):(S.lang==='zh'?'新版人體圖未載入，目前仍使用原版人體圖記錄。':'New artwork is unavailable. You can still log on the previous map.')):null,l.legacyConflict?c.title:l.blocked.length?t('blocked'):'',S.legacyInvalid?t('oldBlocked'):''].filter(Boolean).join(' ');
+ $('storage-warning').hidden=!readOnly&&!l.upperDeleteReadOnly&&!missingPoseArtwork&&!l.blocked.length&&!S.legacyInvalid;
+ $('storage-warning').textContent=[l.readOnlyUpper||upperWasReadOnly?upperReadOnlyText():writerConflict?writerConflictText():readOnly?readerOnlyText():l.upperDeleteReadOnly?upperDeleteReadOnlyText():null,missingPoseArtwork?(l.readOnlyV2?(S.lang==='zh'?'新版人體圖未載入，紀錄文字和備份仍可使用。':'New artwork is unavailable. Record text and backups are still available.'):(S.lang==='zh'?'新版人體圖未載入，目前仍使用原版人體圖記錄。':'New artwork is unavailable. You can still log on the previous map.')):null,l.legacyConflict?c.title:l.blocked.length?t('blocked'):'',S.legacyInvalid?t('oldBlocked'):''].filter(Boolean).join(' ');
  $('storage-recovery').hidden=!l.legacyConflict;
  $('storage-recovery-title').textContent=c.title;$('storage-recovery-help').textContent=c.help;
  $('export-recovery-current').textContent=c.current;$('export-recovery-previous').textContent=c.previous;
@@ -254,7 +255,7 @@ function renderHistory(){
  const snapshot=store.load(),readOnly=writerConflict||snapshot.readOnlyV2===true||snapshot.readOnlyUpper===true||upperWasReadOnly,draft=S.draft;
  const summaryText=(s,i)=>esc((i+1)+'. '+strokeLabel(s)+' · '+(s.severity===null?t('unrated'):s.severity+'/10'));
  $('summary-current').innerHTML=draft.strokes.length||(readOnly&&draft.workout)?`<h3>${t('currentDraft')} · ${esc(draft.date)}</h3>${readOnly&&draft.workout?`<p class="reader-note">${esc(draft.workout)}</p>`:''}${draft.strokes.length?`<div class="summary-surfaces">${bodyImages(draft.strokes,'summary',!readOnly)}</div>`:''}${projectionNote(draft.strokes)}${draft.strokes.map((s,i)=>`<div class="summary-observation">${readOnly?`<p>${summaryText(s,i)}</p>${s.note?`<p class="reader-note">${esc(s.note)}</p>`:''}`:`<button type="button" data-action="resume" data-value="${s.id}">${summaryText(s,i)}</button>`}${nearbyMarkup(s)}</div>`).join('')}`:'';
- $('history-list').innerHTML=S.entries.length?S.entries.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<article class="entry"><h3>${esc(e.date)} · ${e.strokes.length} ${t('count')}</h3>${e.workout?`<p>${esc(e.workout)}</p>`:''}${hasArt?`<button type="button" data-action="history-map" data-value="${esc(e.id)}" aria-expanded="false" aria-controls="hist-maps-${esc(e.id)}">${esc(historyMapLabel(false))}</button><div class="summary-surfaces" id="hist-maps-${esc(e.id)}" hidden></div>`:''}${projectionNote(e.strokes)}${e.strokes.map((s,i)=>`<p>${i+1}. ${esc(strokeLabel(s))} · ${s.severity}/10 ${s.note?' · '+esc(s.note):''}</p>${nearbyMarkup(s)}`).join('')}${readOnly?'':`<button data-action="delete-entry" data-value="${e.id}" type="button">${t('delete')}</button>`}</article>`).join(''):(draft.strokes.length?'':`<p>${t('empty')}</p>`);
+ $('history-list').innerHTML=S.entries.length?S.entries.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<article class="entry"><h3>${esc(e.date)} · ${e.strokes.length} ${t('count')}</h3>${e.workout?`<p>${esc(e.workout)}</p>`:''}${hasArt?`<button type="button" data-action="history-map" data-value="${esc(e.id)}" aria-expanded="false" aria-controls="hist-maps-${esc(e.id)}">${esc(historyMapLabel(false))}</button><div class="summary-surfaces" id="hist-maps-${esc(e.id)}" hidden></div>`:''}${projectionNote(e.strokes)}${e.strokes.map((s,i)=>`<p>${i+1}. ${esc(strokeLabel(s))} · ${s.severity}/10 ${s.note?' · '+esc(s.note):''}</p>${nearbyMarkup(s)}`).join('')}${readOnly||snapshot.upperDeleteReadOnly?'':`<button data-action="delete-entry" data-value="${e.id}" type="button">${t('delete')}</button>`}</article>`).join(''):(draft.strokes.length?'':`<p>${t('empty')}</p>`);
  // Keep every observation visible in the list, while mounting one complete
  // historical entry's front/back pair at a time with its own fresh budget.
  // Prefer the latest record date; for equal dates the last stored entry is newest.
@@ -402,7 +403,7 @@ document.addEventListener('click',event=>{
  if(action==='history-map'){S.historyMapId=S.historyMapId===value?'':value;renderHistoryMaps();control.scrollIntoView({block:'nearest'});return;}
  if(action==='range'){S.range=Number(value);renderTrend();return;}
  if(action==='history-view'){const[id,view]=value.split(':');S.historyViews[id]=view;renderHistory();return;}
- if(action==='delete-entry'){if(!confirm(t('confirmDelete')))return;void commitRecord(async()=>{const r=await write('deleteEntry',value);if(!r.ok){announce(t('notSaved'));renderWarnings();return;}const memoryDraft=S.draft;reload();S.draft=memoryDraft;renderHistory();});}
+ if(action==='delete-entry'){if(!confirm(t('confirmDelete')))return;void commitRecord(async()=>{const r=await write('deleteEntry',value);if(!r.ok){announce(store.load().upperDeleteReadOnly?upperDeleteReadOnlyText():t('notSaved'));renderWarnings();return;}const memoryDraft=S.draft;reload();S.draft=memoryDraft;renderHistory();});}
 });
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;const mark=e.target.closest('[data-summary-stroke]');if(mark&&(e.key==='Enter'||e.key===' ')){e.preventDefault();S.tab='record';render();selectStroke(mark.dataset.summaryStroke);$('severity').focus({preventScroll:true});return;}if(e.key==='Escape'){if(S.mode==='focus'){S.mode='draw';renderControls();$('mode-label').textContent=t('draw');}else closeEditor();}});
 if(!window.AREA_TAP)recordMethod='draw';
