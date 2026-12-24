@@ -42,3 +42,10 @@ with a fresh bounded budget per entry. Existing stored upper marks remain
 viewable in older entries without enabling edit or deletion.
 This is a staged test candidate on #44's head, not its production merge;
 realign to the actual released main and rerun required exact-head gates.
+
+Review follow-up: clear/remove/undo preflight the reader guard before changing
+in-memory state; a success notice is emitted only after persistence succeeds.
+The raw recovery warning identifies hidden and previously deleted legacy
+records, notes and workout text. Duplicated exact raw strings are scanned once
+per transaction, without a cross-load cache. Large-record runtime remains a
+separate performance-measurement question; no device latency claim.

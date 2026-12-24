@@ -88,6 +88,7 @@ jobs:
           node scripts/reference-waist-repaint-browser-qa.cjs
           node scripts/area-tap-chest-cue-browser-qa.cjs
           APP_URL=http://127.0.0.1:8771/ node scripts/upper-chest-reader-browser-qa.cjs
+          APP_URL=http://127.0.0.1:8771/ node scripts/upper-chest-reader-status-browser-qa.cjs
           node scripts/deltoid-presentation-browser-qa.cjs
           node scripts/summary-palette-browser-qa.cjs
           node scripts/area-record-compatibility-qa.cjs

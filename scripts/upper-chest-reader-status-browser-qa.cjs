@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright'),D=require('../assets/freehand-data.js');
+const location=new URL(process.env.APP_URL||'http://127.0.0.1:8926/');location.searchParams.set('record','draw');const url=location.href,key=D.VERSIONED_STORAGE_KEY;
+const s={id:'fixture',view:'F',artVersion:'surface-v1',points:[[.4,.23],[.42,.24]],width:.013,severity:4,part:null,note:'fixture',pose:'reference-feet-v2'},local={date:'2026-12-23',workout:'fixture',strokes:[s]},remote={...local,workout:'remote fixture',strokes:[{...s,area:{key:'F:R:chest:upper',label:['右上胸','Right upper chest']}}]};
+function fixture(d){const m=new Map(),inner=D.createStore({getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)});assert(inner.saveDraft(d).ok);return JSON.stringify({v:3,legacy:[null,null],active:[D.KEYS.entries,D.KEYS.draft].map(k=>m.get(k)??null)});}
+const localRaw=fixture(local),remoteRaw=fixture(remote);
+(async()=>{let n=0,fail=[];for(const engine of [chromium,webkit]){const b=await engine.launch();try{for(const lang of ['zh','en'])for(const action of ['clear','remove','undo'])for(const mode of ['direct','queued','normal']){const ctx=await b.newContext({viewport:{width:375,height:844}});try{
+await ctx.addInitScript(({key,raw,lang})=>{if(!localStorage.getItem(key)){localStorage.setItem(key,raw);localStorage.setItem('bodymap.lang',JSON.stringify(lang));}addEventListener('storage',e=>e.stopImmediatePropagation(),true);},{key,raw:localRaw,lang});
+const p=await ctx.newPage();p.setDefaultTimeout(6000);let errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(url);const other=await ctx.newPage();await other.goto(url);
+let selector='#'+action;
+if(action==='undo'){await p.locator('[data-action=select]').first().click();await p.locator('#severity').fill('5');await p.waitForFunction(()=>!document.body.dataset.persisting);await p.locator('#close-editor').click();selector='[data-action=undo]';assert.equal(await p.locator(selector).isEnabled(),true);}
+if(action==='remove'){await p.locator('[data-action=select]').first().click();await p.locator('#stroke-options').evaluate(e=>e.open=true);}
+assert.equal(await p.locator('#record').evaluate(e=>e.inert),false);
+if(mode==='queued'){await p.evaluate(lock=>{navigator.locks.request(lock,()=>new Promise(resolve=>{window.grant=resolve;}));},D.STORAGE_LOCK_NAME);await p.waitForFunction(()=>typeof window.grant==='function');await p.locator(selector).evaluate(e=>e.click());await p.waitForFunction(()=>document.body.dataset.persisting==='true');assert(!/已清空草稿|已移除，可復原|已復原|Draft cleared|Removed\. Undo|Undone\./.test(await p.locator('#status').innerText()),'success before queued write completed');await other.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key,raw:remoteRaw});await p.evaluate(()=>window.grant());await p.waitForFunction(()=>!document.body.dataset.persisting);}
+else if(mode==='direct'){await other.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key,raw:remoteRaw});await p.locator(selector).evaluate(e=>e.click());}
+else{await p.locator(selector).evaluate(e=>e.click());await p.waitForFunction(()=>!document.body.dataset.persisting);await p.waitForFunction(()=>/已清空草稿|已移除，可復原|已復原|Draft cleared|Removed\. Undo|Undone\./.test(document.getElementById('status').textContent));const current=await p.evaluate(()=>window.FREEHAND_DATA.createVersionedStore(localStorage).load().draft);assert.equal(current.strokes.length,action==='undo'?1:0);if(action==='undo')assert.equal(current.strokes[0].severity,4);assert.deepEqual(errors,[]);console.log('PASS',engine.name(),lang,action,mode);n++;continue;}
+await p.waitForFunction(()=>document.getElementById('record').inert);
+const warning=await p.locator('#upper-raw-recovery-text').innerText();assert.match(warning,lang==='zh'?/備註、訓練文字及已刪除的舊版紀錄/:/notes, workout text and previously deleted legacy records/);
+const status=await p.locator('#status').innerText();assert(!/已清空草稿|已移除，可復原|已復原|Draft cleared|Removed\. Undo|Undone\./.test(status),'misleading status: '+status);
+assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),remoteRaw);assert.equal(await p.locator('#v2-draft-recovery').isVisible(),true);assert.deepEqual(errors,[]);console.log('PASS',engine.name(),lang,action,mode);n++;
+}catch(e){fail.push([engine.name(),lang,action,mode,e.message]);console.log('FAIL',fail.at(-1));}finally{await ctx.close();}}}finally{await b.close();}}
+console.log('RESULT',n,'/36',JSON.stringify(fail));if(fail.length)process.exitCode=1;})().catch(e=>{console.error(e);process.exitCode=1;});

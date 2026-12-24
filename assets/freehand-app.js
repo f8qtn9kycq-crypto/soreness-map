@@ -64,7 +64,7 @@ function syncUpperRecovery(snapshot=store.load()){
 function guard(){
  const snapshot=store.load(),changed=syncUpperRecovery(snapshot);
  if(changed)render();
- if(snapshot.readOnlyUpper){renderWarnings();return true;}
+ if(snapshot.readOnlyUpper||upperWasReadOnly){renderWarnings();announce(upperReadOnlyText());return true;}
  return writerConflict||snapshot.readOnlyV2||upperWasReadOnly;
 }
 async function persist(){
@@ -96,7 +96,7 @@ function renderWarnings(){
  if(syncUpperRecovery(l)){renderRecord();if(S.tab==='history')renderHistory();if(S.tab==='trend')renderTrend();}
  const readOnly=l.readOnlyV2===true||l.readOnlyUpper===true||upperWasReadOnly||writerConflict;
  $('upper-raw-recovery').hidden=!l.readOnlyUpper;
- $('upper-raw-recovery-text').textContent=S.lang==='zh'?'可能有未顯示的上胸紀錄。下載原始儲存備份（僅供復原，不是匯入檔），不要刪除網站資料。':'Upper-chest data may include hidden records. Download the raw storage recovery file (not for import); do not clear site data.';
+ $('upper-raw-recovery-text').textContent=S.lang==='zh'?'原始復原備份可能包含未顯示的紀錄、備註、訓練文字及已刪除的舊版紀錄。僅供復原，不是匯入檔；請妥善保管，分享前先檢查，不要刪除網站資料。':'The raw recovery file may contain hidden records, notes, workout text and previously deleted legacy records. For recovery only, not import. Keep it private, check before sharing, and do not clear site data.';
  $('export-upper-raw-recovery').textContent=S.lang==='zh'?'下載原始復原備份':'Download raw recovery file';
  $('v2-draft-recovery').hidden=!v2RecoveryDraft;
  $('v2-draft-recovery-text').textContent=S.lang==='zh'?'另一個分頁開啟了新版紀錄。這個分頁先前的草稿沒有覆蓋新版資料，只保留到關閉分頁前；請另外下載。':'Another tab opened newer records. This tab’s previous draft did not overwrite them. It is kept only until this tab closes; download it separately.';
@@ -329,12 +329,12 @@ $('severity').addEventListener('keydown',event=>{if(event.isComposing)return;con
 $('less').addEventListener('click',()=>{ratingSnapshot=false;rate(Math.max(0,(current()?.severity??1)-1));ratingSnapshot=false;});
 $('more').addEventListener('click',()=>{ratingSnapshot=false;rate(Math.min(10,(current()?.severity??0)+1));ratingSnapshot=false;});
 $('close-editor').addEventListener('click',closeEditor);
-$('remove').addEventListener('click',()=>{if(!current())return;checkpoint();S.draft.strokes=S.draft.strokes.filter(s=>s.id!==S.selected);S.selected=null;persist();renderRecord();announce(t('removed'));});
+$('remove').addEventListener('click',()=>{if(guard()||!current())return;checkpoint();S.draft.strokes=S.draft.strokes.filter(s=>s.id!==S.selected);S.selected=null;const saved=persist();renderRecord();void saved.then(ok=>{if(ok&&!upperWasReadOnly)announce(t('removed'));});});
 $('part').addEventListener('change',()=>{const s=current();if(!s)return;checkpoint();const next=$('part').value||null;if(next&&next!==s.part)delete s.location;s.part=next;persist();renderList();$('editor-title').textContent=`${S.draft.strokes.indexOf(s)+1}. ${strokeLabel(s)} · ${s.severity===null?t('unrated'):s.severity+'/10'}`;});
 $('note').addEventListener('focus',()=>{if(current())checkpoint();});$('note').addEventListener('input',()=>{const s=current();if(s){s.note=$('note').value;persist();}});
 $('date').addEventListener('change',()=>{try{const next={...S.draft,date:$('date').value};D.validateDraft(next);checkpoint();S.draft=next;persist();}catch{announce(t('invalidDate'));$('date').value=S.draft.date;}});
 $('workout').addEventListener('focus',checkpoint);$('workout').addEventListener('input',()=>{S.draft.workout=$('workout').value;persist();});
-$('clear').addEventListener('click',()=>{checkpoint();S.draft=blank();S.selected=null;persist();renderRecord();announce(t('cleared'));});
+$('clear').addEventListener('click',()=>{if(guard())return;checkpoint();S.draft=blank();S.selected=null;const saved=persist();renderRecord();void saved.then(ok=>{if(ok&&!upperWasReadOnly)announce(t('cleared'));});});
 $('save').addEventListener('click',()=>{if(!S.draft.strokes.length){announce(t('needStroke'));return;}const pending=S.draft.strokes.find(s=>s.severity===null);if(pending){selectStroke(pending.id);announce(t('needScores'));return;}const entry={...copy(S.draft),id:uid()};void commitRecord(async()=>{const r=await write('saveEntry',entry);if(!r.ok){announce(t('notSaved'));renderWarnings();return;}reload();S.undo=[];S.selected=null;S.historyMapId=entry.id;S.tab='history';render();announce(t('saved')+(r.warning?' '+t('draftFailed'):''));});});
 $('language').addEventListener('click',()=>{S.lang=S.lang==='zh'?'en':'zh';try{storage.setItem('bodymap.lang',JSON.stringify(S.lang));}catch{}announce('');render();});
 $('trend-part').addEventListener('change',renderTrend);
@@ -390,7 +390,7 @@ document.addEventListener('click',event=>{
  if(action==='view'){changeView(value);return;}
  if(action==='mode'){S.mode=value;gesture=null;pointers.clear();renderControls();$('mode-label').textContent=t(value==='focus'?'focusMode':value);if(value==='focus')announce(t('pickFocus'));return;}
  if(action==='fresh'){S.selected=null;S.fresh=true;S.mode='draw';renderRecord();return;}
- if(action==='undo'||action==='area-undo'){if(!S.undo.length)return;S.draft=S.undo.pop();S.selected=null;persist();renderRecord();announce(t('restored'));return;}
+ if(action==='undo'||action==='area-undo'){if(guard()||!S.undo.length)return;S.draft=S.undo.pop();S.selected=null;const saved=persist();renderRecord();void saved.then(ok=>{if(ok&&!upperWasReadOnly)announce(t('restored'));});return;}
  if(action==='zoom'){if(value==='full'){S.view=['F','B'].includes(S.view)?S.view:'F';S.camera=null;renderRecord();}else zoom(value==='in'?.7:1.4);return;}
  if(action==='resume'){S.tab='record';render();selectStroke(value);return;}
  if(action==='select'){selectStroke(value);return;}

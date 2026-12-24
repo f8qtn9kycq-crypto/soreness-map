@@ -279,7 +279,8 @@
       // Before the first v3 envelope, the editor rendered the legacy keys.
       // A stale writer must not treat all pre-cutover states as the same null.
       const observation=original!==null?original:legacy.some(raw=>raw!==null)?JSON.stringify(legacy):null;
-      const upperReadOnly=[...legacy,...saved.legacy,...saved.active].some(rawContainsUpper);
+      // Deduplicate identical strings for this transaction only; never cache raw records across loads.
+      const upperReadOnly=[...new Set([...legacy,...saved.legacy,...saved.active])].some(rawContainsUpper);
       return {original,observation,saved,conflict,values,inner,upperReadOnly,legacy};
     }
     function load() {
