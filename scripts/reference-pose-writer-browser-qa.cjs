@@ -186,6 +186,12 @@ try{for(const engine of [chromium,webkit]){
   assert(await incomplete.locator('#record').evaluate(el=>el.inert));
   assert.match(await incomplete.locator('#storage-warning').innerText(),/未載入|unavailable/);
   await incomplete.locator('[data-tab=history]').click();
+  // The newer v2 record may initially be expanded (including equal dates).
+  // Open the known v1 entry explicitly to test its independent fallback map.
+  const oldHistoryMap=incomplete.locator('[data-action=history-map][data-value="'+old.id+'"]');
+  if(await oldHistoryMap.getAttribute('aria-expanded')!=='true')await oldHistoryMap.click();
+  assert.equal(await oldHistoryMap.getAttribute('aria-expanded'),'true');
+  assert.equal(await incomplete.locator('#hist-maps-'+old.id+' svg[data-summary-view=B] .area-paint').count(),1);
   assert.equal(await incomplete.locator('article.entry svg[data-summary-view=B] .area-paint').count(),1);
   const v2Note=await incomplete.locator('article.entry').allTextContents();
   assert(v2Note.some(note=>note.includes('肩')||note.includes('頸')));
