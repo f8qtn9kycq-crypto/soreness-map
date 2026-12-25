@@ -29,6 +29,11 @@ An explicit saved-entry deletion never authorizes discarding a distinct hidden d
 even when the draft matches a saved entry and the selected entry is unrelated.
 Deletion is paused; the original recovery file remains available. Normal
 unambiguous deletions and deliberate visible draft edit/clear are unchanged.
+Subsequent intentional visible draft edits, new saves or imports may supersede
+a redundant hidden raw draft when its identical saved entry remains intact.
+The deletion-pause warning explains this in both languages; download the raw
+recovery file before editing, saving or importing. Unique hidden data remains
+read-only and is not reconciled or discarded. PRIVACY.md reflects that limit.
 Both pre- and post-mutation checks preserve unique hidden data and frozen/live
 legacy strings. The explicit raw recovery file preserves exact strings separately
 and is not importable. No automatic reconciliation of unique hidden data or

@@ -156,6 +156,7 @@ async function geometry(b){
    const warn=p.locator('#storage-warning');
    assert(await warn.isVisible());
    assert.match(await warn.innerText(),lang==='zh'?/未顯示的上胸草稿.*暫停刪除紀錄/:/hidden upper-chest draft.*deletion is paused/i);
+   assert.match(await warn.innerText(),lang==='zh'?/編輯、儲存或匯入可能取代重複的隱藏草稿.*已儲存的相同紀錄仍會保留.*請先下載原始復原備份/:/Editing, saving or importing may replace a hidden duplicate draft.*identical saved record stays.*Download the raw recovery file first/i);
    await p.locator('[data-tab=history]').click();
    assert.equal(await p.locator('#history-list .entry').count(),2);
    assert.equal(await p.locator('[data-action=delete-entry]').count(),0,'no misleading delete control on alternate history rendering');

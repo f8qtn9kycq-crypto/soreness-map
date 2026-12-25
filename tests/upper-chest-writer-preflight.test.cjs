@@ -138,3 +138,40 @@ test('queued delete rechecks hidden recovery and snapshot under the exclusive lo
  assert.equal(writes,0);assert.equal(values.get(D.VERSIONED_STORAGE_KEY),hidden);
  assert.equal(locked.upperRawRecovery().values[D.VERSIONED_STORAGE_KEY],hidden);
 });
+
+test('intentional ordinary writes can supersede only redundant hidden upper draft; saved duplicate and legacy bytes survive',()=>{
+ const other={...ordinary,id:'other'}, edited={...ordinary,workout:'intentional new visible draft'}, fresh={...edited,id:'new-entry'};
+ const legacy=[main(ordinary),shadow(ordinary)], entries=[entry,other];
+ for(const active of [[main(ordinary,entries,2),shadow(draft,1)],[main(draft,entries,2),shadow(ordinary,2)]]){
+  for(const [method,value] of [['saveDraft',edited],['saveEntry',fresh],['importBackup',D.makeBackup([],[],edited)]]){
+   const {store,values}=fixture(active,legacy,legacy),before=store.load(),rawBefore=store.upperRawRecovery();
+   assert.equal(before.upperDeleteReadOnly,true);
+   assert.equal(rawBefore.values[D.VERSIONED_STORAGE_KEY],values.get(D.VERSIONED_STORAGE_KEY));
+   assert.deepEqual(store.deleteEntry(other.id,before.writeSnapshot),blocked);
+   assert(store[method](value,before.writeSnapshot).ok,method);
+   const after=store.load();
+   assert.equal(after.upperDeleteReadOnly,undefined,method);
+   assert.equal(after.readOnlyUpper,undefined,method);
+   assert.deepEqual(after.entries.find(e=>e.id===entry.id),entry,method);
+   assert.deepEqual(after.entries.find(e=>e.id===other.id),other,method);
+   if(method==='saveEntry')assert.deepEqual(after.entries.find(e=>e.id===fresh.id),fresh);
+   else assert.deepEqual(after.draft,edited,method);
+   assert.deepEqual(JSON.parse(values.get(D.VERSIONED_STORAGE_KEY)).legacy,legacy);
+   assert.deepEqual([values.get(D.KEYS.entries),values.get(D.KEYS.draft)],legacy);
+   const hiddenRaw=JSON.parse(values.get(D.VERSIONED_STORAGE_KEY)).active;
+   assert(hiddenRaw.every(raw=>!raw||![JSON.parse(raw).draft,JSON.parse(raw).drawDraft].some(d=>D.containsUpper(d))),method);
+   assert.equal(store.deleteEntry(other.id,before.writeSnapshot).error,'STALE_WRITE_SNAPSHOT');
+   assert(store.deleteEntry(other.id,after.writeSnapshot).ok);
+   assert.deepEqual(store.load().entries.find(e=>e.id===entry.id),entry);
+  }
+ }
+});
+
+test('warning and privacy policy reflect duplicate supersession without changing disabled flag',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+ const app=read('assets/freehand-app.js'),privacy=read('PRIVACY.md');
+ assert.match(app,/^const upperChestWriterBuildEnabled=false;$/m);
+ assert.match(app,/編輯、儲存或匯入可能取代重複的隱藏草稿.*已儲存的相同紀錄仍會保留.*請先下載原始復原備份/);
+ assert.match(app,/Editing, saving or importing may replace a hidden duplicate draft.*identical saved record stays.*Download the raw recovery file first/);
+ assert.match(privacy,/暫停歷史紀錄刪除.*編輯、儲存或匯入可能取代重複的隱藏草稿.*另有不同的隱藏資料.*不自動合併或刪除/);
+});
