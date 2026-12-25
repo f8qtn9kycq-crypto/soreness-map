@@ -25,6 +25,10 @@ writer could create that data. Exact canonical duplicates in active slots are
 safe to supersede only with an intentional mutation of visible data. An import,
 edit or clear of an already visible upper draft atomically updates its redundant
 active draft slots rather than creating a new revision-hidden stale copy.
+An explicit saved-entry deletion never authorizes discarding a distinct hidden draft slot,
+even when the draft matches a saved entry and the selected entry is unrelated.
+Deletion is paused; the original recovery file remains available. Normal
+unambiguous deletions and deliberate visible draft edit/clear are unchanged.
 Both pre- and post-mutation checks preserve unique hidden data and frozen/live
 legacy strings. The explicit raw recovery file preserves exact strings separately
 and is not importable. No automatic reconciliation of unique hidden data or

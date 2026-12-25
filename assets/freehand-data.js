@@ -288,6 +288,21 @@
       return false;
     }catch{return true;}
   }
+  // Saved-entry deletion does not authorize deleting an already hidden draft.
+  // A draft matching a saved entry (but not the visible draft) is permitted by
+  // the canonical duplicate guard; a delete would silently discard that raw
+  // slot even if the user selected an unrelated entry. Refuse that operation.
+  function hasHiddenUpperDraft(active,visibleDraft){
+    const visible=JSON.stringify(validateDraft(visibleDraft));
+    for(const raw of active){
+      if(!rawContainsUpper(raw))continue;
+      const value=JSON.parse(raw);
+      for(const draft of [value.drawDraft,value.draft]){
+        if(containsUpper(draft)&&JSON.stringify(validateDraft(draft))!==visible)return true;
+      }
+    }
+    return false;
+  }
   // A valid, already-visible upper draft can be imported into the main slot.
   // An intentional edit/clear then writes the matching revision draft slot.
   // Do not turn that previously visible copy into a newly hidden recovery
@@ -331,15 +346,16 @@
       // if a visible active copy matches, so ordinary edits never strand it.
       const legacyUpper=[...new Set([...legacy,...saved.legacy])].some(rawContainsUpper);
       const upperReadOnly=hasUpper&&(!upperEnabled||legacyUpper||uniqueUpperShadow(rawSources,inner.load()));
-      return {original,observation,saved,conflict,values,inner,upperReadOnly,hasUpper,legacy};
+      const upperDeleteReadOnly=upperEnabled&&!upperReadOnly&&hasUpper&&hasHiddenUpperDraft(saved.active,inner.load().draft);
+      return {original,observation,saved,conflict,values,inner,upperReadOnly,upperDeleteReadOnly,hasUpper,legacy};
     }
     function load() {
       try {
-        const {observation,conflict,inner,upperReadOnly} = transaction();
+        const {observation,conflict,inner,upperReadOnly,upperDeleteReadOnly} = transaction();
         const read = inner.load();
         const data = allowV2Write ? {...read,writeSnapshot:observation}
           : hasReadOnlyV2(read)?{...read,readOnlyV2:true}:read;
-        const result=upperReadOnly?{...data,readOnlyUpper:true}:data;
+        const result=upperReadOnly?{...data,readOnlyUpper:true}:upperDeleteReadOnly?{...data,upperDeleteReadOnly:true}:data;
         return conflict ? {...result,blocked:[...result.blocked,VERSIONED_STORAGE_KEY],legacyConflict:true} : result;
       } catch (_) {
         return {entries:[],draft:emptyDraft(),importedLegacy:[],blocked:[VERSIONED_STORAGE_KEY]};
@@ -347,7 +363,7 @@
     }
     function mutate(method,value,writeSnapshot) {
       try {
-        const {original,observation,saved,conflict,values,inner,upperReadOnly,hasUpper,legacy} = transaction();
+        const {original,observation,saved,conflict,values,inner,upperReadOnly,upperDeleteReadOnly,hasUpper,legacy} = transaction();
         if(upperReadOnly||(!upperEnabled&&introducesUpper(method,value))||(upperEnabled&&!upperInputAllowed(method,value)))fail(UPPER_READER_ONLY_MESSAGE);
         // Writer callers supply the exact observed state; null means empty pre-cutover storage.
         // Compare inside the lock, before touching either a draft or an entry.
@@ -357,6 +373,7 @@
         const data=inner.load();
         if (data.blocked.length) fail('無法安全讀取既有資料，已停止儲存。');
         if(!allowV2Write&&(hasReadOnlyV2(data)||introducesV2(method,value)))fail(READER_ONLY_MESSAGE);
+        if(method==='deleteEntry'&&upperDeleteReadOnly)fail(UPPER_READER_ONLY_MESSAGE);
         const result = inner[method](value);
         if (!result.ok) return result;
         // In active mode, guard both before and after the proposed write. A

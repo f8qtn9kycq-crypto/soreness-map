@@ -86,3 +86,55 @@ test('even a duplicate upper in frozen legacy is recovery-only and raw backup ex
  assert.equal(store.upperRawRecovery().values[D.VERSIONED_STORAGE_KEY],before[0][1]);
  assert.deepEqual(store.load().draft,draft);
 });
+
+test('deleting any saved entry cannot silently clear a hidden upper draft in either raw slot',()=>{
+ const other={...ordinary,id:'other'};
+ const legacy=[main(ordinary),shadow(ordinary)];
+ for(const active of [[main(ordinary,[entry,other],2),shadow(draft,1)],[main(draft,[entry,other],2),shadow(ordinary,2)]]){
+  const {store,values}=fixture(active,legacy,legacy);
+  const before=Array.from(values),snap=store.load();
+  assert.equal(snap.readOnlyUpper,undefined);
+  assert.deepEqual(snap.draft,ordinary);
+  for(const id of [entry.id,other.id]){
+   assert.deepEqual(store.deleteEntry(id,snap.writeSnapshot),blocked);
+   assert.deepEqual(Array.from(values),before);
+   assert.equal(store.upperRawRecovery().values[D.VERSIONED_STORAGE_KEY],before[0][1]);
+  }
+  assert.equal(snap.upperDeleteReadOnly,true);
+  const disabled=D.createVersionedStore({getItem:k=>values.get(k)??null,setItem:()=>assert.fail('reader mutation')},{allowV2Write:true});
+  assert.deepEqual(disabled.deleteEntry(entry.id,disabled.load().writeSnapshot),blocked);
+  assert.deepEqual(Array.from(values),before);
+ }
+});
+test('unambiguous active delete is unchanged; stale snapshot still fails before delete guard',()=>{
+ for(const active of [[main(empty,[entry]),null],[main(draft,[entry]),shadow(draft)],[main(draft,[entry],2),shadow(draft,1)]]){
+  const {store}=fixture(active),l=store.load();
+  assert.equal(l.upperDeleteReadOnly,undefined);
+  assert(store.deleteEntry(entry.id,l.writeSnapshot).ok);
+  assert.deepEqual(store.load().entries,[]);
+  assert.deepEqual(store.load().draft,l.draft);
+ }
+ const {store,values}=fixture([main(empty,[entry]),null]),snap=store.load();
+ const replacement=JSON.stringify({v:3,legacy:[null,null],active:[main(empty,[entry],2),shadow(draft,1)]});
+ values.set(D.VERSIONED_STORAGE_KEY,replacement);
+ assert.equal(store.deleteEntry(entry.id,snap.writeSnapshot).error,'STALE_WRITE_SNAPSHOT');
+ assert.equal(values.get(D.VERSIONED_STORAGE_KEY),replacement);
+});
+
+test('queued delete rechecks hidden recovery and snapshot under the exclusive lock',async()=>{
+ const {values}=fixture([main(empty,[entry]),null]);
+ let grants=[],writes=0;
+ const adapter={getItem:k=>values.get(k)??null,setItem:(k,v)=>{writes++;values.set(k,v);}};
+ const locked=D.createLockedVersionedStore(adapter,{request:(name,options,cb)=>new Promise(resolve=>{
+  assert.equal(name,D.STORAGE_LOCK_NAME);assert.equal(options.mode,'exclusive');
+  grants.push(()=>resolve(cb({})));
+ })},{allowV2Write:true,allowUpperWrite:true});
+ const stale=locked.deleteEntry(entry.id,locked.load().writeSnapshot);
+ const hidden=JSON.stringify({v:3,legacy:[null,null],active:[main(empty,[entry],2),shadow(draft,1)]});
+ values.set(D.VERSIONED_STORAGE_KEY,hidden);grants.shift()();
+ assert.equal((await stale).error,'STALE_WRITE_SNAPSHOT');
+ const current=locked.deleteEntry(entry.id,locked.load().writeSnapshot);
+ grants.shift()();assert.deepEqual(await current,blocked);
+ assert.equal(writes,0);assert.equal(values.get(D.VERSIONED_STORAGE_KEY),hidden);
+ assert.equal(locked.upperRawRecovery().values[D.VERSIONED_STORAGE_KEY],hidden);
+});

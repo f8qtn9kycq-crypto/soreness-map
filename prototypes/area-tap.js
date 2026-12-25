@@ -267,9 +267,15 @@ function mount(root=document, options={}) {
     }
     // Authored surface cross-sections: outer edge, two lane splits, midline.
     // These are selectable felt locations, not individual anatomy.
+    // Split the original chest envelope at the new upper-row seam. Interpolate
+    // all lane boundaries so the split cannot discard an old chest location or
+    // silently move the existing chest/shoulder overlap.
+    const frontChestRows=[[342,208,247,270,304],[388,210,247,272,304],[412,220,247,272,304],[440,215,247,270,304]];
+    const upperChestCut=368;
+    const chestCutRow=frontChestRows[0].map((value,i)=>i===0?upperChestCut:value+(frontChestRows[1][i]-value)*(upperChestCut-frontChestRows[0][0])/(frontChestRows[1][0]-frontChestRows[0][0]));
     function torsoLocations(side) {
       const specs=view==='F'?[
-        [[[(upperActive?368:342),upperActive?209:208,247,270,304],[388,210,247,272,304],[412,220,247,272,304],[440,215,247,270,304]],
+        [upperActive?[chestCutRow,...frontChestRows.slice(1)]:frontChestRows,
          [['chest','outer','胸外側','outer chest'],['chest','center','胸中間','middle chest'],['chest','inner','胸內側（靠正中）','inner chest (near center)']]],
         [[[446,219,251,283,320],[523,228,255,284,320],[590,223,252,283,320]],
          [['obliques',null,'腹外側','outer abdomen'],['abs',null,'腹中間','middle abdomen'],['abs','inner','腹內側','inner abdomen']]],
@@ -309,7 +315,7 @@ function mount(root=document, options={}) {
       }));
     }
     const surface=['R','L'].flatMap(side=>[...thighLocations(side),...shoulderLocations(side),...torsoLocations(side),...jointSurroundLocations(side),...(upperActive?[
-      {...location(side,'chest','upper',[[224,342],[304,342],[304,368],[219,368]]),torsoSurface:true,upperChest:true,surfaceLabel:['上胸（鎖骨下方）','upper chest (below collarbone)']}
+      {...location(side,'chest','upper',[[frontChestRows[0][1],frontChestRows[0][0]],[frontChestRows[0][4],frontChestRows[0][0]],[chestCutRow[4],chestCutRow[0]],[chestCutRow[1],chestCutRow[0]]]),torsoSurface:true,upperChest:true,surfaceLabel:['上胸（鎖骨下方）','upper chest (below collarbone)']}
     ]:[]),...(view==='F' ? [
       // Side-rib landmark carved out of the outer chest/abdomen transition.
       // Its front-view path does not extend into the back or change the artwork.
