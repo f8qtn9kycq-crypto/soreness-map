@@ -94,7 +94,7 @@ const recoveryCopy={
  en:{title:'An older tab changed records; saving is paused',help:'Download the backups that can be read before closing the old tab. Do not clear site data.',current:'Download current-format backup',previous:'Download older-tab backup',unreadable:'Some data could not be fully read. No backup was created. Original data is unchanged; do not clear site data.'}
 };
 function readerOnlyText(){return S.lang==='zh'?'新版人體圖紀錄目前只能查看及下載備份；不能新增、編輯、刪除或匯入。':'New body-map records are read-only for now. You can view and back up, but not add, edit, delete or import.';}
-function upperDeleteReadOnlyText(){return S.lang==='zh'?'偵測到未顯示的上胸草稿，已暫停刪除紀錄以保留原始資料。請先下載原始復原備份，不要清除網站資料。':'A hidden upper-chest draft was detected. Record deletion is paused to preserve the original data. Download the raw recovery file and do not clear site data.';}
+function upperDeleteReadOnlyText(){return S.lang==='zh'?'偵測到未顯示的上胸草稿，已暫停刪除紀錄。編輯、儲存或匯入可能取代重複的隱藏草稿，但已儲存的相同紀錄仍會保留。請先下載原始復原備份，不要清除網站資料。':'A hidden upper-chest draft was detected. Record deletion is paused. Editing, saving or importing may replace a hidden duplicate draft, while the identical saved record stays. Download the raw recovery file first; do not clear site data.';}
 function renderWarnings(){
  const l=store.load(),c=recoveryCopy[S.lang];
  if(syncUpperRecovery(l)){renderRecord();if(S.tab==='history')renderHistory();if(S.tab==='trend')renderTrend();}
